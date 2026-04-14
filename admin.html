@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="VP AUREX — Command Atelier">
+<title>VP AUREX — Command Atelier</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+/* ── TOKENS ─────────────────────────────────────── */
+:root{
+  --gold:#c8a96e;--gold-lt:#e2c98f;--gold-dk:#8a6e3e;
+  --gold-dim:rgba(200,169,110,.10);--gold-b:rgba(200,169,110,.22);
+  --gold-glow:rgba(200,169,110,.20);
+  --ease:cubic-bezier(.4,0,.2,1);--snap:cubic-bezier(.16,1,.3,1);
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --sb:240px;--tb:60px;--bnav:62px;--r:12px;--rs:7px;
+}
+[data-theme=dark]{
+  --bg:#080707;--bg2:#0f0e0c;--bg3:#181612;
+  --card:#100f0d;--surface:rgba(255,255,255,.028);
+  --b:rgba(255,255,255,.065);--b2:rgba(255,255,255,.038);
+  --tx:#ede8e0;--tx2:#7a7060;--tx3:#3a3528;
+  --inp:rgba(0,0,0,.5);--sh:0 8px 40px rgba(0,0,0,.65);
+  --sh2:0 24px 80px rgba(0,0,0,.75);
+}
+[data-theme=light]{
+  --bg:#f5f3ee;--bg2:#eeeae3;--bg3:#e6e1d8;
+  --card:#faf7f2;--surface:rgba(0,0,0,.025);
+  --b:rgba(0,0,0,.085);--b2:rgba(0,0,0,.04);
+  --tx:#1a1610;--tx2:#8a8070;--tx3:#c0b8a8;
+  --inp:rgba(255,255,255,.85);--sh:0 4px 24px rgba(0,0,0,.1);
+  --sh2:0 16px 60px rgba(0,0,0,.14);
+}
+
+/* ── RESET ──────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;overflow-x:hidden;transition:background .3s,color .3s}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--gold-b);border-radius:3px}
+::-webkit-scrollbar-track{background:transparent}
+*:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:3px}
+
+/* Grain */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='.028'/%3E%3C/svg%3E")}
+
+/* ── SKELETON SHIMMER ───────────────────────────── */
+@keyframes shimmer{0%,100%{opacity:.4}50%{opacity:.8}}
+.skel{background:var(--surface);border-radius:var(--rs);animation:shimmer 1.5s ease infinite}
+
+/* ── LOGIN ──────────────────────────────────────── */
+#login-screen{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;transition:opacity .5s var(--ease),visibility .5s}
+#login-screen.gone{opacity:0;visibility:hidden;pointer-events:none}
+.l-wrap{width:100%;max-width:380px;position:relative;z-index:1}
+
+.l-emblem{width:60px;height:60px;margin:0 auto 26px;border-radius:50%;border:1px solid var(--gold-b);display:flex;align-items:center;justify-content:center;position:relative}
+.l-emblem::before{content:'';position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(var(--gold) 0deg,transparent 90deg,transparent 270deg,var(--gold) 360deg);opacity:.25;animation:spin 10s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.l-emblem-inner{width:100%;height:100%;border-radius:50%;background:var(--gold-dim);display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--gold);position:relative;z-index:1}
+
+.l-brand{text-align:center;margin-bottom:28px}
+.l-name{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300;letter-spacing:.22em;color:var(--tx);display:block;margin-bottom:4px}
+.l-name em{font-style:italic;color:var(--gold)}
+.l-sub{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx2)}
+
+.l-card{background:var(--card);border:1px solid var(--b);border-radius:14px;padding:32px 28px 28px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.l-card::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:60px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+
+.l-label{display:block;font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--tx2);margin-bottom:7px}
+.l-field{position:relative;margin-bottom:14px}
+.l-field i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--tx2);font-size:12px;pointer-events:none;transition:color .2s}
+.l-field:focus-within i{color:var(--gold)}
+.l-inp{width:100%;background:var(--inp);border:1px solid var(--b);border-radius:var(--rs);color:var(--tx);padding:11px 13px 11px 36px;font-family:'Outfit',sans-serif;font-size:13px;outline:none;transition:border-color .25s,box-shadow .25s,background .25s}
+.l-inp::placeholder{color:var(--tx3)}
+.l-inp:focus{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-dim);background:var(--bg3)}
+.l-err{font-size:11px;color:#d07070;font-style:italic;text-align:center;min-height:16px;margin-bottom:12px;transition:opacity .2s}
+.l-btn{width:100%;padding:13px;background:linear-gradient(135deg,var(--gold-dk),var(--gold),var(--gold-lt));background-size:200% 100%;background-position:100% 0;border:none;border-radius:var(--rs);cursor:pointer;color:#1a1208;font-family:'Outfit',sans-serif;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;position:relative;overflow:hidden;transition:background-position .4s var(--snap),transform .2s,box-shadow .3s;box-shadow:0 4px 18px var(--gold-glow)}
+.l-btn:hover:not(:disabled){background-position:0 0;transform:translateY(-2px);box-shadow:0 10px 30px var(--gold-glow)}
+.l-btn:active:not(:disabled){transform:scale(.98)}
+.l-btn:disabled{opacity:.55;cursor:not-allowed}
+.l-btn::after{content:'';position:absolute;top:0;left:-100%;width:55%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);transform:skewX(-22deg);transition:left .5s var(--snap)}
+.l-btn:hover::after{left:160%}
+.l-hint{text-align:center;font-size:10px;color:var(--tx3);margin-top:14px;font-style:italic}
+.l-bar{height:1px;background:var(--b);border-radius:1px;margin-top:18px;overflow:hidden}
+.l-bar-fill{height:100%;background:linear-gradient(90deg,var(--gold),#d07070);width:0;transition:width .35s var(--snap)}
+
+/* ── APP SHELL ──────────────────────────────────── */
+#app{display:none;min-height:100vh}
+#app.visible{display:flex}
+
+/* ── SIDEBAR ────────────────────────────────────── */
+.sidebar{width:var(--sb);flex-shrink:0;position:fixed;top:0;left:0;height:100vh;z-index:500;background:var(--bg2);border-right:1px solid var(--b2);display:flex;flex-direction:column;padding:0 10px 20px;transition:transform .4s var(--snap),background .3s;overflow-y:auto}
+.sidebar::after{content:'';position:absolute;top:0;left:0;width:1px;height:100%;background:linear-gradient(180deg,transparent 10%,var(--gold) 50%,transparent 90%);opacity:.15}
+
+.sb-head{padding:22px 8px 18px;border-bottom:1px solid var(--b2);margin-bottom:6px}
+.sb-logo{font-family:'Cormorant Garamond',serif;font-size:19px;font-weight:400;letter-spacing:.12em;color:var(--tx)}
+.sb-logo strong{font-weight:600;color:var(--gold)}
+.sb-tag{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx2);margin-top:3px}
+
+.sb-sec{font-size:7.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--tx3);padding:16px 10px 5px;font-weight:500}
+
+.nav-link{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:var(--rs);cursor:pointer;font-size:12px;font-weight:400;color:var(--tx2);border:1px solid transparent;margin-bottom:1px;position:relative;transition:color .2s,background .2s,border-color .2s;user-select:none;text-decoration:none}
+.nav-link:hover{color:var(--gold);background:var(--gold-dim)}
+.nav-link.active{color:var(--tx);background:var(--surface);border-color:var(--gold-b);font-weight:500}
+.nav-link.active::before{content:'';position:absolute;left:0;top:20%;bottom:20%;width:2px;border-radius:1px;background:var(--gold)}
+.nav-ico{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--surface);font-size:11px;flex-shrink:0;transition:background .2s,color .2s}
+.nav-link:hover .nav-ico,.nav-link.active .nav-ico{background:var(--gold-dim);color:var(--gold)}
+.nav-badge{margin-left:auto;background:var(--gold);color:#1a1208;font-size:8px;font-weight:700;padding:2px 6px;border-radius:20px;display:none}
+.nav-badge.on{display:inline}
+.sb-sep{height:1px;background:var(--b2);margin:10px 0}
+.sb-foot{margin-top:auto;padding-top:10px}
+
+/* Sidebar overlay (mobile) */
+.sb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:499;backdrop-filter:blur(3px)}
+
+/* ── TOPBAR ─────────────────────────────────────── */
+.topbar{position:fixed;top:0;left:var(--sb);right:0;height:var(--tb);z-index:400;background:var(--bg2);border-bottom:1px solid var(--b2);display:flex;align-items:center;padding:0 22px;gap:12px;transition:left .4s var(--snap),background .3s}
+.tb-ham{display:none;background:none;border:none;color:var(--tx2);font-size:16px;cursor:pointer;padding:6px;border-radius:var(--rs);transition:color .2s;flex-shrink:0}
+.tb-ham:hover{color:var(--gold)}
+.tb-crumb{display:flex;align-items:center;gap:7px}
+.tb-brand{font-family:'Cormorant Garamond',serif;font-size:14px;font-weight:400;letter-spacing:.08em;color:var(--tx2)}
+.tb-sep{color:var(--tx3);font-size:9px}
+.tb-page{font-size:10px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--tx)}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:7px}
+
+.tb-search{display:flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--b);border-radius:var(--rs);padding:0 11px;height:32px;transition:border-color .25s,width .4s var(--snap);width:180px}
+.tb-search:focus-within{border-color:var(--gold);width:220px}
+.tb-search i{color:var(--tx3);font-size:11px;flex-shrink:0}
+.tb-search input{background:none;border:none;outline:none;color:var(--tx);font-family:'Outfit',sans-serif;font-size:12px;width:100%}
+.tb-search input::placeholder{color:var(--tx3)}
+
+.tb-btn{width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--b);border-radius:var(--rs);cursor:pointer;color:var(--tx2);font-size:12px;transition:color .2s,border-color .2s,background .2s,transform .2s var(--snap);position:relative;flex-shrink:0}
+.tb-btn:hover{color:var(--gold);border-color:var(--gold-b);background:var(--gold-dim);transform:translateY(-1px)}
+.tb-pip{position:absolute;top:4px;right:4px;width:6px;height:6px;background:#d07070;border-radius:50%;border:1.5px solid var(--bg2);display:none}
+.tb-av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--gold-dk),var(--gold));display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:14px;font-weight:500;color:#1a1208;border:1.5px solid var(--gold-b);cursor:pointer;box-shadow:0 0 12px var(--gold-glow);flex-shrink:0;overflow:hidden}
+.tb-av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+
+/* Notif dropdown */
+.notif-drop{position:absolute;top:calc(100% + 8px);right:0;width:290px;background:var(--card);border:1px solid var(--gold-b);border-radius:var(--r);box-shadow:var(--sh2);z-index:600;display:none;overflow:hidden}
+.notif-drop.open{display:block;animation:dropIn .28s var(--snap) both}
+@keyframes dropIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.notif-hd{padding:12px 14px;border-bottom:1px solid var(--b);display:flex;align-items:center;justify-content:space-between}
+.notif-hd span{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.notif-list{max-height:240px;overflow-y:auto}
+.notif-row{padding:11px 14px;border-bottom:1px solid var(--b2);cursor:pointer;transition:background .18s}
+.notif-row:hover{background:var(--surface)}
+.notif-row:last-child{border:none}
+.notif-row-t{font-size:12px;font-weight:500;margin-bottom:2px}
+.notif-row-s{font-size:10px;color:var(--tx2);font-style:italic}
+
+/* ── MAIN ───────────────────────────────────────── */
+.main{margin-left:var(--sb);padding-top:var(--tb);min-height:100vh;width:calc(100% - var(--sb));transition:margin-left .4s var(--snap),width .4s var(--snap);position:relative;z-index:1}
+.page{display:none;padding:24px 24px 40px;animation:pageIn .35s var(--snap) both}
+.page.active{display:block}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── PAGE HEADER ────────────────────────────────── */
+.ph{margin-bottom:22px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.ph-title{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:300;line-height:1.1;letter-spacing:.02em}
+.ph-title em{font-style:italic;color:var(--gold)}
+.ph-sub{font-size:11px;color:var(--tx2);margin-top:3px;letter-spacing:.04em}
+
+/* ── STAT CARDS ─────────────────────────────────── */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:22px}
+.stat{background:var(--card);border:1px solid var(--b);border-radius:var(--r);padding:18px 20px;position:relative;overflow:hidden;transition:border-color .25s,transform .25s var(--snap),box-shadow .25s;cursor:default}
+.stat:hover{border-color:var(--gold-b);transform:translateY(-2px);box-shadow:var(--sh)}
+.stat::after{content:'';position:absolute;top:-30px;right:-30px;width:100px;height:100px;background:radial-gradient(circle,var(--gold-dim) 0%,transparent 70%);pointer-events:none}
+.stat-ico{width:32px;height:32px;border-radius:7px;background:var(--gold-dim);border:1px solid var(--gold-b);display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:11px;margin-bottom:14px}
+.stat-lbl{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx2);margin-bottom:5px}
+.stat-val{font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:400;line-height:1;color:var(--tx)}
+.stat-delta{font-size:10px;color:#52c982;margin-top:7px;display:flex;align-items:center;gap:4px}
+
+/* ── CARD ───────────────────────────────────────── */
+.card{background:var(--card);border:1px solid var(--b);border-radius:var(--r);overflow:hidden}
+.card-hd{padding:14px 20px;border-bottom:1px solid var(--b2);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.card-title{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx);font-weight:500;display:flex;align-items:center;gap:7px}
+.card-title i{color:var(--gold)}
+.card-bd{padding:20px}
+
+/* ── CHARTS ─────────────────────────────────────── */
+.chart-row{display:grid;grid-template-columns:3fr 2fr;gap:12px;margin-bottom:22px}
+.chart-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}
+.chart-box{height:220px;padding:12px;position:relative}
+.chart-box canvas{max-height:100%!important}
+
+/* Range tabs */
+.rtabs{display:flex;gap:2px}
+.rtab{font-size:8px;letter-spacing:.14em;text-transform:uppercase;padding:5px 9px;border-radius:4px;background:var(--surface);border:1px solid var(--b);color:var(--tx2);cursor:pointer;transition:all .18s}
+.rtab.active,.rtab:hover{color:var(--gold);border-color:var(--gold-b);background:var(--gold-dim)}
+
+/* ── TABLE ──────────────────────────────────────── */
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;min-width:560px}
+thead th{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx2);padding:11px 14px;border-bottom:1px solid var(--b);text-align:left;white-space:nowrap;cursor:pointer;transition:color .18s;font-weight:500;user-select:none}
+thead th:hover{color:var(--gold)}
+thead th.sort-asc::after{content:' ↑';color:var(--gold)}
+thead th.sort-desc::after{content:' ↓';color:var(--gold)}
+tbody td{padding:11px 14px;border-bottom:1px solid var(--b2);font-size:12px;color:var(--tx);vertical-align:middle;white-space:nowrap}
+tbody tr{transition:background .15s;cursor:pointer}
+tbody tr:hover{background:var(--surface)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr.selected{background:var(--gold-dim)}
+
+/* Mobile table → cards */
+@media(max-width:640px){
+  .tbl-wrap{overflow:visible}
+  table,thead,tbody,th,td,tr{display:block}
+  thead tr{display:none}
+  tbody tr{background:var(--card);border:1px solid var(--b);border-radius:var(--r);margin-bottom:10px;padding:2px 0;cursor:default}
+  tbody tr:hover{background:var(--card)}
+  tbody td{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid var(--b2)!important;white-space:normal}
+  tbody td:last-child{border-bottom:none!important}
+  tbody td::before{content:attr(data-label);font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx2);flex-shrink:0;margin-right:10px;min-width:70px}
+}
+
+/* ── PILLS ──────────────────────────────────────── */
+.pill{display:inline-block;font-size:8px;letter-spacing:.1em;font-weight:600;padding:3px 9px;border-radius:20px;text-transform:uppercase;cursor:default}
+.pill-p{background:rgba(255,179,0,.1);color:#d4a800;border:1px solid rgba(255,179,0,.22)}
+.pill-s{background:rgba(80,160,255,.1);color:#5fa0e8;border:1px solid rgba(80,160,255,.22)}
+.pill-d{background:rgba(80,200,130,.1);color:#50c882;border:1px solid rgba(80,200,130,.22)}
+.pill-c{background:rgba(210,80,80,.1);color:#d07070;border:1px solid rgba(210,80,80,.22)}
+.pill-g{background:var(--gold-dim);color:var(--gold);border:1px solid var(--gold-b)}
+.pill-grey{background:var(--surface);color:var(--tx2);border:1px solid var(--b)}
+.pill-a{background:rgba(80,200,130,.1);color:#50c882;border:1px solid rgba(80,200,130,.22)}
+.pill-b{background:rgba(210,80,80,.1);color:#d07070;border:1px solid rgba(210,80,80,.22)}
+
+/* ── BUTTONS ────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;gap:6px;font-family:'Outfit',sans-serif;font-size:9px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;padding:8px 14px;border-radius:var(--rs);border:none;cursor:pointer;position:relative;overflow:hidden;transition:transform .2s var(--snap),box-shadow .2s,background .2s,color .2s,border-color .2s}
+.btn::after{content:'';position:absolute;top:0;left:-100%;width:55%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent);transform:skewX(-22deg);transition:left .45s var(--snap)}
+.btn:hover::after{left:160%}
+.btn:disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
+.btn-g{background:linear-gradient(135deg,var(--gold-dk),var(--gold));color:#1a1208;box-shadow:0 3px 14px var(--gold-glow)}
+.btn-g:hover{transform:translateY(-2px);box-shadow:0 8px 24px var(--gold-glow)}
+.btn-g:active{transform:scale(.97)}
+.btn-gh{background:transparent;color:var(--gold);border:1px solid var(--gold-b)}
+.btn-gh:hover{background:var(--gold-dim);transform:translateY(-1px)}
+.btn-d{background:transparent;color:#d07070;border:1px solid rgba(210,80,80,.2)}
+.btn-d:hover{background:rgba(210,80,80,.07);border-color:rgba(210,80,80,.4)}
+.btn-sm{padding:5px 11px;font-size:8px}
+.btn-xs{padding:4px 8px;font-size:7.5px}
+
+/* ── FORMS ──────────────────────────────────────── */
+.flbl{display:block;font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:var(--tx2);margin-bottom:7px;font-weight:500}
+.finp,.fsel,.ftxt{width:100%;background:var(--inp);border:1px solid var(--b);color:var(--tx);padding:10px 12px;border-radius:var(--rs);font-family:'Outfit',sans-serif;font-size:13px;outline:none;transition:border-color .25s,box-shadow .25s,background .25s}
+.finp::placeholder,.ftxt::placeholder{color:var(--tx3)}
+.finp:focus,.fsel:focus,.ftxt:focus{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-dim)}
+.ftxt{resize:vertical}
+.fsel option{background:var(--bg2);color:var(--tx)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fspan{grid-column:1/-1}
+
+/* ── FILTERS ────────────────────────────────────── */
+.chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.chip{font-size:8px;letter-spacing:.14em;text-transform:uppercase;padding:5px 11px;border-radius:4px;background:var(--surface);border:1px solid var(--b);color:var(--tx2);cursor:pointer;transition:all .18s;white-space:nowrap}
+.chip:hover,.chip.on{color:var(--gold);border-color:var(--gold-b);background:var(--gold-dim)}
+
+/* ── PAGINATION ─────────────────────────────────── */
+.pgn{display:flex;align-items:center;justify-content:space-between;padding:12px 0 0;flex-wrap:wrap;gap:8px}
+.pgn-info{font-size:11px;color:var(--tx2)}
+.pgn-btns{display:flex;gap:4px}
+.pgn-btn{width:27px;height:27px;display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--b);border-radius:4px;cursor:pointer;font-size:11px;color:var(--tx2);transition:all .18s}
+.pgn-btn:hover,.pgn-btn.on{color:var(--gold);border-color:var(--gold-b);background:var(--gold-dim)}
+
+/* ── PRODUCT GRID ───────────────────────────────── */
+.prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.prod-card{background:var(--card);border:1px solid var(--b);border-radius:var(--r);overflow:hidden;transition:border-color .25s,transform .25s var(--snap),box-shadow .25s}
+.prod-card:hover{border-color:var(--gold-b);transform:translateY(-3px);box-shadow:0 10px 36px rgba(0,0,0,.3)}
+.prod-img{width:100%;height:130px;object-fit:cover;background:var(--bg3)}
+.prod-body{padding:12px}
+.prod-name{font-size:12px;font-weight:500;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prod-price{font-family:'Cormorant Garamond',serif;font-size:17px;color:var(--gold);margin-bottom:9px}
+.prod-meta{font-size:10px;color:var(--tx2);margin-bottom:9px}
+.prod-acts{display:flex;gap:5px}
+
+/* ── IMAGE PREVIEW ──────────────────────────────── */
+.img-prev{width:100%;height:120px;background:var(--surface);border:1px dashed var(--gold-b);border-radius:var(--rs);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;transition:border-color .25s;margin-bottom:14px}
+.img-prev:hover{border-color:var(--gold)}
+.img-prev img{width:100%;height:100%;object-fit:cover}
+.img-prev-ph{font-size:24px;color:var(--tx3)}
+
+/* ── USER AVATAR ────────────────────────────────── */
+.uav{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--gold-dk),var(--gold));display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:13px;color:#1a1208;flex-shrink:0}
+
+/* ── MINI ORDER LIST ────────────────────────────── */
+.mini-ord{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--b2)}
+.mini-ord:last-child{border:none}
+.mini-av{width:32px;height:32px;border-radius:7px;background:var(--gold-dim);border:1px solid var(--gold-b);display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:10px;flex-shrink:0}
+.mini-info{flex:1;min-width:0}
+.mini-name{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-id{font-size:9px;letter-spacing:.1em;color:var(--tx2);margin-top:1px}
+.mini-amt{font-family:'Cormorant Garamond',serif;font-size:14px;color:var(--gold);flex-shrink:0}
+
+/* ── ACTIVITY LOG ───────────────────────────────── */
+.log-row{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--b2)}
+.log-row:last-child{border:none}
+.log-pip{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.log-pip.ok{background:#52c982}.log-pip.warn{background:var(--gold)}.log-pip.err{background:#d07070}
+.log-msg{font-size:12px;line-height:1.4}
+.log-time{font-size:10px;color:var(--tx3);font-style:italic;margin-top:2px}
+
+/* ── MODAL ──────────────────────────────────────── */
+.modal-bg{position:fixed;inset:0;z-index:800;background:rgba(0,0,0,.78);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:16px}
+.modal-bg.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--gold-b);border-radius:14px;padding:26px 24px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;position:relative;animation:modalIn .35s var(--spring) both}
+@keyframes modalIn{from{transform:scale(.93) translateY(14px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.modal-close{position:absolute;top:12px;right:12px;background:none;border:none;color:var(--tx2);font-size:15px;cursor:pointer;padding:4px;transition:color .2s;line-height:1}
+.modal-close:hover{color:var(--gold)}
+.modal-title{font-family:'Cormorant Garamond',serif;font-size:19px;font-weight:400;margin-bottom:20px;color:var(--tx)}
+.modal-title em{font-style:italic;color:var(--gold)}
+
+/* ── ORDER DETAIL PANEL ─────────────────────────── */
+.detail-panel{position:fixed;top:0;right:0;width:360px;height:100vh;z-index:700;background:var(--card);border-left:1px solid var(--gold-b);box-shadow:-20px 0 60px rgba(0,0,0,.5);transform:translateX(100%);transition:transform .38s var(--snap);overflow-y:auto;display:flex;flex-direction:column}
+.detail-panel.open{transform:translateX(0)}
+.dp-head{padding:18px 20px;border-bottom:1px solid var(--b);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;position:sticky;top:0;background:var(--card);z-index:1}
+.dp-title{font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:400}
+.dp-title em{font-style:italic;color:var(--gold)}
+.dp-close{background:none;border:none;color:var(--tx2);font-size:15px;cursor:pointer;padding:4px;transition:color .2s;line-height:1}
+.dp-close:hover{color:var(--gold)}
+.dp-body{padding:20px;flex:1}
+.dp-row{display:flex;justify-content:space-between;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--b2)}
+.dp-row:last-child{border:none}
+.dp-lbl{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx2)}
+.dp-val{font-size:12px;color:var(--tx);text-align:right;max-width:55%;word-break:break-word}
+
+/* ── CRED PAGE ──────────────────────────────────── */
+.cred-blk{background:var(--card);border:1px solid var(--b);border-radius:var(--r);padding:22px 24px;margin-bottom:14px;position:relative;max-width:620px}
+.cred-blk::before{content:'';position:absolute;top:0;left:22px;width:36px;height:1px;background:var(--gold);opacity:.4}
+.cred-blk-t{font-family:'Cormorant Garamond',serif;font-size:17px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.cred-blk-t i{font-size:13px;color:var(--gold)}
+.cred-blk-s{font-size:11px;color:var(--tx2);margin-bottom:18px;font-style:italic}
+.cred-band{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--b2);border-radius:var(--rs);padding:10px 14px;margin-bottom:9px}
+.cred-bl{font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--tx3)}
+.cred-bv{font-size:13px;font-weight:500}
+.cred-notice{background:var(--gold-dim);border:1px solid var(--gold-b);border-radius:var(--rs);padding:11px 14px;display:flex;gap:9px;align-items:flex-start;margin-bottom:18px}
+.cred-notice i{color:var(--gold);font-size:11px;flex-shrink:0;margin-top:1px}
+.cred-notice p{font-size:11px;color:var(--tx2);line-height:1.65}
+.cred-lock{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx3);font-style:italic;padding:5px 0}
+.cred-fb{display:none;font-size:11px;padding:8px 12px;border-radius:var(--rs);margin-top:10px;align-items:center;gap:8px}
+.cred-fb.ok{display:flex;background:rgba(80,200,130,.07);border:1px solid rgba(80,200,130,.2);color:#52c982}
+.cred-fb.err{display:flex;background:rgba(210,80,80,.07);border:1px solid rgba(210,80,80,.2);color:#d07070}
+.cred-fb.warn{display:flex;background:var(--gold-dim);border:1px solid var(--gold-b);color:var(--gold)}
+.pw-wrap{position:relative}
+.pw-eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--tx3);cursor:pointer;font-size:11px;padding:3px;transition:color .2s;line-height:1}
+.pw-eye:hover{color:var(--gold)}
+.str-wrap{margin-top:6px;display:none}
+.str-bg{height:2px;background:var(--b);border-radius:2px;overflow:hidden}
+.str-fill{height:100%;border-radius:2px;transition:width .3s,background .3s}
+.str-lbl{font-size:9px;margin-top:4px;letter-spacing:.06em;text-transform:uppercase}
+
+/* ── REPORTS ────────────────────────────────────── */
+.exp-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--b2)}
+.exp-lbl{font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:var(--tx3)}
+
+/* ── TOAST ──────────────────────────────────────── */
+#toast-root{position:fixed;bottom:22px;right:22px;z-index:9998;display:flex;flex-direction:column;gap:8px;max-width:300px;pointer-events:none}
+.toast{display:flex;align-items:flex-start;gap:9px;background:var(--card);border:1px solid var(--b);border-radius:var(--r);padding:11px 14px;box-shadow:var(--sh);animation:toastIn .35s var(--spring) both;pointer-events:all}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px) scale(.96)}to{opacity:1;transform:translateX(0) scale(1)}}
+.toast.out{animation:toastOut .25s var(--ease) forwards}
+@keyframes toastOut{to{opacity:0;transform:translateX(20px) scale(.95)}}
+.toast-ico{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;margin-top:1px}
+.toast-ico.ok{background:rgba(80,200,130,.12);color:#52c982;border:1px solid rgba(80,200,130,.25)}
+.toast-ico.err{background:rgba(210,80,80,.12);color:#d07070;border:1px solid rgba(210,80,80,.25)}
+.toast-ico.info{background:var(--gold-dim);color:var(--gold);border:1px solid var(--gold-b)}
+.toast-t{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:2px}
+.toast-m{font-size:11px;color:var(--tx2);line-height:1.4}
+
+/* ── BOTTOM NAV (mobile) ────────────────────────── */
+.bnav{display:none;position:fixed;bottom:0;left:0;right:0;height:var(--bnav);z-index:500;background:var(--bg2);border-top:1px solid var(--b2);padding:0 4px;padding-bottom:env(safe-area-inset-bottom)}
+.bnav-inner{display:flex;align-items:stretch;height:100%}
+.bn-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;color:var(--tx2);font-size:9px;letter-spacing:.06em;position:relative;transition:color .2s;padding:8px 4px;border:none;background:none;font-family:'Outfit',sans-serif;-webkit-tap-highlight-color:transparent}
+.bn-item:hover,.bn-item.on{color:var(--gold)}
+.bn-item.on::before{content:'';position:absolute;top:0;left:20%;right:20%;height:2px;background:var(--gold);border-radius:0 0 2px 2px}
+.bn-item i{font-size:16px;transition:transform .2s var(--spring)}
+.bn-item.on i{transform:scale(1.1)}
+.bn-badge{position:absolute;top:6px;right:calc(50% - 12px);background:var(--gold);color:#1a1208;font-size:8px;font-weight:700;padding:1px 5px;border-radius:10px;min-width:16px;text-align:center;display:none}
+.bn-badge.on{display:block}
+
+/* More sheet */
+.more-sheet{position:fixed;bottom:0;left:0;right:0;z-index:600;background:var(--card);border-radius:16px 16px 0 0;border:1px solid var(--gold-b);border-bottom:none;padding:0 0 env(safe-area-inset-bottom);transform:translateY(100%);transition:transform .38s var(--snap)}
+.more-sheet.open{transform:translateY(0)}
+.ms-handle{width:32px;height:3px;background:var(--b);border-radius:2px;margin:10px auto 0}
+.ms-head{padding:12px 18px;border-bottom:1px solid var(--b2);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx2)}
+.ms-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--b2);padding:1px}
+.ms-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:20px 10px;background:var(--card);cursor:pointer;transition:background .18s;font-size:11px;color:var(--tx2);text-align:center;-webkit-tap-highlight-color:transparent}
+.ms-item:hover,.ms-item:active{background:var(--gold-dim);color:var(--gold)}
+.ms-item i{font-size:18px;color:var(--gold)}
+.ms-item.danger{color:#d07070}
+.ms-item.danger i{color:#d07070}
+.ms-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:599;backdrop-filter:blur(3px)}
+
+/* ── RESPONSIVE ─────────────────────────────────── */
+@media(max-width:960px){
+  .sidebar{transform:translateX(-110%)}
+  .sidebar.open{transform:translateX(0)}
+  .sb-overlay.show{display:block}
+  .topbar{left:0}
+  .main{margin-left:0;width:100%}
+  .tb-ham{display:flex;align-items:center;justify-content:center}
+  .tb-search{width:140px}
+  .tb-search:focus-within{width:165px}
+}
+@media(max-width:600px){
+  .bnav{display:flex}
+  .main{padding-bottom:var(--bnav)}
+  #toast-root{right:10px;left:10px;max-width:none;bottom:calc(var(--bnav) + 10px)}
+  .chart-row,.chart-row2{grid-template-columns:1fr}
+  .stat-grid{grid-template-columns:1fr 1fr}
+  .f2{grid-template-columns:1fr}
+  .page{padding:16px 14px 36px}
+  .detail-panel{width:100%;border-left:none;border-top:1px solid var(--gold-b);top:auto;bottom:0;height:85vh;border-radius:16px 16px 0 0;transform:translateY(100%)}
+  .detail-panel.open{transform:translateY(0)}
+  .ph-title{font-size:22px}
+  .topbar{padding:0 12px;gap:8px}
+  .tb-search{display:none}
+  .tb-crumb .tb-brand{display:none}
+  .tb-sep{display:none}
+}
+@media(max-width:400px){
+  .stat-grid{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.15s!important}
+}
+</style>
+</head>
+<body>
+
+<!-- ════ LOGIN ════ -->
+<div id="login-screen">
+  <div class="l-wrap">
+    <div class="l-emblem"><div class="l-emblem-inner">✦</div></div>
+    <div class="l-brand">
+      <span class="l-name">VP <em>Aurex</em></span>
+      <div class="l-sub">Command Atelier · Secure Access</div>
+    </div>
+    <div class="l-card">
+      <div style="font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx2);margin-bottom:20px;text-align:center">Administrator Sign In</div>
+      <div style="margin-bottom:13px">
+        <label class="l-label">Email Address</label>
+        <div class="l-field"><i class="fa-regular fa-envelope"></i><input class="l-inp" type="email" id="l-email" placeholder="admin@vpaurex.com" autocomplete="email"></div>
+      </div>
+      <div style="margin-bottom:6px">
+        <label class="l-label">Password</label>
+        <div class="l-field"><i class="fa-solid fa-lock"></i><input class="l-inp" type="password" id="l-pass" placeholder="••••••••" autocomplete="current-password"></div>
+      </div>
+      <div class="l-err" id="l-err"></div>
+      <button class="l-btn" id="l-btn"><i class="fa-solid fa-arrow-right-to-bracket" style="margin-right:5px"></i>Enter the Atelier</button>
+      <div class="l-hint">Secured via Firebase Authentication · Admin only</div>
+      <div class="l-bar"><div class="l-bar-fill" id="att-fill"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ TOAST ════ -->
+<div id="toast-root"></div>
+
+<!-- ════ APP ════ -->
+<div id="app">
+  <div class="sb-overlay" id="sb-overlay"></div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-head">
+      <div class="sb-logo">VP <strong>Aurex</strong></div>
+      <div class="sb-tag">Command Atelier</div>
+    </div>
+    <div class="sb-sec">Core</div>
+    <a class="nav-link active" id="n-dash"    data-page="dash">    <div class="nav-ico"><i class="fa-solid fa-chart-line"></i></div>Dashboard</a>
+    <a class="nav-link"       id="n-orders"  data-page="orders">  <div class="nav-ico"><i class="fa-solid fa-bag-shopping"></i></div>Orders <span class="nav-badge" id="ord-badge"></span></a>
+    <a class="nav-link"       id="n-products"data-page="products"><div class="nav-ico"><i class="fa-solid fa-gem"></i></div>Products</a>
+    <a class="nav-link"       id="n-users"   data-page="users">   <div class="nav-ico"><i class="fa-regular fa-user"></i></div>Users</a>
+    <div class="sb-sec">Finance</div>
+    <a class="nav-link"       id="n-reports" data-page="reports"> <div class="nav-ico"><i class="fa-solid fa-chart-column"></i></div>Reports</a>
+    <div class="sb-sec">System</div>
+    <a class="nav-link"       id="n-addprod" data-page="addprod"> <div class="nav-ico"><i class="fa-solid fa-plus"></i></div>Add Product</a>
+    <a class="nav-link"       id="n-activity"data-page="activity"><div class="nav-ico"><i class="fa-solid fa-clock-rotate-left"></i></div>Activity Log</a>
+    <a class="nav-link"       id="n-creds"   data-page="creds">   <div class="nav-ico"><i class="fa-solid fa-shield-halved"></i></div>Credentials</a>
+    <div class="sb-sep"></div>
+    <div class="sb-foot">
+      <a class="nav-link" id="n-logout" style="color:rgba(210,110,110,.7)">
+        <div class="nav-ico" style="background:rgba(210,80,80,.06);color:rgba(210,110,110,.7)"><i class="fa-solid fa-arrow-right-from-bracket"></i></div>Sign Out
+      </a>
+    </div>
+  </aside>
+
+  <!-- TOPBAR -->
+  <header class="topbar" id="topbar">
+    <button class="tb-ham" id="tb-ham" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+    <div class="tb-crumb">
+      <span class="tb-brand">VP Aurex</span>
+      <span class="tb-sep"><i class="fa-solid fa-chevron-right" style="font-size:9px"></i></span>
+      <span class="tb-page" id="tb-page">Dashboard</span>
+    </div>
+    <div class="tb-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" placeholder="Search…" id="g-search" aria-label="Global search">
+    </div>
+    <div class="tb-right">
+      <button class="tb-btn" id="tb-theme" title="Toggle theme" aria-label="Toggle theme"><i class="fa-solid fa-circle-half-stroke"></i></button>
+      <div style="position:relative">
+        <button class="tb-btn" id="tb-notif" aria-label="Notifications"><i class="fa-regular fa-bell"></i><span class="tb-pip" id="notif-pip"></span></button>
+        <div class="notif-drop" id="notif-drop">
+          <div class="notif-hd"><span>Notifications</span><button class="btn btn-xs btn-gh" id="notif-clear">Clear</button></div>
+          <div class="notif-list" id="notif-list"></div>
+        </div>
+      </div>
+      <div class="tb-av" id="tb-av" title="Admin">A</div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dash">
+      <div class="ph">
+        <div><div class="ph-title">Good day,<br><em>Atelier</em></div><div class="ph-sub">Live operations overview</div></div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat"><div class="stat-ico"><i class="fa-solid fa-bag-shopping"></i></div><div class="stat-lbl">Total Orders</div><div class="stat-val" id="s-orders">—</div><div class="stat-delta"><i class="fa-solid fa-circle" style="font-size:5px"></i> Live</div></div>
+        <div class="stat"><div class="stat-ico"><i class="fa-solid fa-indian-rupee-sign"></i></div><div class="stat-lbl">Total Revenue</div><div class="stat-val" id="s-rev">—</div><div class="stat-delta"><i class="fa-solid fa-circle" style="font-size:5px"></i> Live</div></div>
+        <div class="stat"><div class="stat-ico"><i class="fa-solid fa-gem"></i></div><div class="stat-lbl">Products</div><div class="stat-val" id="s-prods">—</div></div>
+        <div class="stat"><div class="stat-ico"><i class="fa-regular fa-user"></i></div><div class="stat-lbl">Users</div><div class="stat-val" id="s-users">—</div></div>
+      </div>
+      <div class="chart-row">
+        <div class="card">
+          <div class="card-hd"><div class="card-title"><i class="fa-solid fa-chart-line"></i>Revenue — 7 Days</div><div class="rtabs" id="rev-tabs"><div class="rtab on" data-range="7d">7D</div><div class="rtab" data-range="30d">30D</div><div class="rtab" data-range="all">All</div></div></div>
+          <div class="chart-box"><canvas id="rev-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div class="card-title"><i class="fa-solid fa-chart-pie"></i>Payment Split</div></div>
+          <div class="chart-box"><canvas id="pay-chart"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-row2">
+        <div class="card">
+          <div class="card-hd"><div class="card-title"><i class="fa-solid fa-clock-rotate-left"></i>Recent Orders</div></div>
+          <div class="card-bd" id="recent-list" style="padding-top:6px"></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div class="card-title"><i class="fa-solid fa-chart-bar"></i>Status Breakdown</div></div>
+          <div class="chart-box"><canvas id="status-chart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ORDERS -->
+    <div class="page" id="page-orders">
+      <div class="ph">
+        <div><div class="ph-title">Order <em>Management</em></div><div class="ph-sub">Real-time · all customer orders</div></div>
+        <input class="finp" style="width:190px;padding:8px 12px;font-size:12px" type="text" id="ord-search" placeholder="Search orders…" aria-label="Search orders">
+      </div>
+      <div class="card">
+        <div class="card-hd" style="gap:8px">
+          <div class="chips" id="ord-chips">
+            <div class="chip on" data-filter="all">All</div>
+            <div class="chip" data-filter="Pending">Pending</div>
+            <div class="chip" data-filter="Shipped">Shipped</div>
+            <div class="chip" data-filter="Delivered">Delivered</div>
+            <div class="chip" data-filter="Cancelled">Cancelled</div>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th data-sort="orderId">Order ID</th>
+              <th data-sort="name">Customer</th>
+              <th data-sort="totalAmount">Amount</th>
+              <th>Payment</th>
+              <th data-sort="orderStatus">Status</th>
+              <th data-sort="timestamp">Date</th>
+              <th>Actions</th>
+            </tr></thead>
+            <tbody id="orders-tbody"></tbody>
+          </table>
+        </div>
+        <div style="padding:0 20px 12px"><div class="pgn"><div class="pgn-info" id="ord-pgn-info"></div><div class="pgn-btns" id="ord-pgn-btns"></div></div></div>
+      </div>
+    </div>
+
+    <!-- PRODUCTS -->
+    <div class="page" id="page-products">
+      <div class="ph">
+        <div><div class="ph-title">Product <em>Inventory</em></div><div class="ph-sub">Manage catalogue</div></div>
+        <div style="display:flex;gap:7px">
+          <input class="finp" style="width:160px;padding:8px 12px;font-size:12px" type="text" id="prod-search" placeholder="Search…" aria-label="Search products">
+          <button class="btn btn-g" id="btn-go-addprod"><i class="fa-solid fa-plus"></i>Add</button>
+        </div>
+      </div>
+      <div class="prod-grid" id="prod-grid"></div>
+    </div>
+
+    <!-- ADD PRODUCT -->
+    <div class="page" id="page-addprod">
+      <div class="ph"><div><div class="ph-title">Add <em>Product</em></div><div class="ph-sub">Upload to inventory</div></div></div>
+      <div class="card" style="max-width:620px">
+        <div class="card-hd"><div class="card-title"><i class="fa-solid fa-gem"></i>Product Details</div></div>
+        <div class="card-bd">
+          <div class="img-prev" id="add-img-prev"><div class="img-prev-ph"><i class="fa-regular fa-image"></i></div></div>
+          <div class="f2">
+            <div><label class="flbl">Name *</label><input class="finp" id="add-name" placeholder="Aurex Pro Watch"></div>
+            <div><label class="flbl">Price (₹) *</label><input class="finp" type="number" id="add-price" placeholder="12999"></div>
+            <div><label class="flbl">Discount %</label><input class="finp" type="number" id="add-disc" placeholder="0" min="0" max="100"></div>
+            <div><label class="flbl">Stock Qty</label><input class="finp" type="number" id="add-stock" placeholder="50"></div>
+            <div><label class="flbl">Category *</label>
+              <select class="fsel" id="add-cat">
+                <option value="">Select…</option>
+                <option>Digital Art</option><option>Wearables</option><option>Audio</option>
+                <option>Gift Sets</option><option>Accessories</option><option>Stationery</option>
+                <option>Drinkware</option><option>Tech</option><option>Awards</option>
+              </select>
+            </div>
+            <div><label class="flbl">Tags</label><input class="finp" id="add-tags" placeholder="luxury, gift, tech"></div>
+            <div class="fspan"><label class="flbl">Image URL *</label><input class="finp" id="add-img-url" placeholder="https://…"></div>
+            <div class="fspan"><label class="flbl">Description</label><textarea class="ftxt" id="add-desc" rows="3" placeholder="Short description…"></textarea></div>
+          </div>
+          <div style="margin-top:18px;display:flex;gap:7px">
+            <button class="btn btn-g" id="btn-save-prod"><i class="fa-solid fa-cloud-arrow-up"></i>Upload</button>
+            <button class="btn btn-gh" id="btn-clear-prod"><i class="fa-solid fa-xmark"></i>Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- USERS -->
+    <div class="page" id="page-users">
+      <div class="ph">
+        <div><div class="ph-title">User <em>Management</em></div><div class="ph-sub">Registered accounts</div></div>
+        <input class="finp" style="width:190px;padding:8px 12px;font-size:12px" type="text" id="user-search" placeholder="Search users…" aria-label="Search users">
+      </div>
+      <div class="card">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>User</th><th>Email</th><th>Orders</th><th>Total Spent</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+        <div style="padding:0 20px 12px"><div class="pgn"><div class="pgn-info" id="usr-pgn-info"></div><div class="pgn-btns" id="usr-pgn-btns"></div></div></div>
+      </div>
+    </div>
+
+    <!-- REPORTS -->
+    <div class="page" id="page-reports">
+      <div class="ph"><div><div class="ph-title">Revenue <em>Reports</em></div><div class="ph-sub">Financial summary</div></div></div>
+      <div class="stat-grid" style="margin-bottom:18px">
+        <div class="stat"><div class="stat-ico"><i class="fa-solid fa-coins"></i></div><div class="stat-lbl">COD Revenue</div><div class="stat-val" id="r-cod">—</div></div>
+        <div class="stat"><div class="stat-ico"><i class="fa-solid fa-qrcode"></i></div><div class="stat-lbl">UPI Revenue</div><div class="stat-val" id="r-upi">—</div></div>
+        <div class="stat"><div class="stat-ico"><i class="fa-solid fa-credit-card"></i></div><div class="stat-lbl">Card Revenue</div><div class="stat-val" id="r-card">—</div></div>
+        <div class="stat"><div class="stat-ico"><i class="fa-solid fa-clock"></i></div><div class="stat-lbl">Pending Amount</div><div class="stat-val" id="r-pend">—</div></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-title"><i class="fa-solid fa-chart-bar"></i>Monthly Revenue</div></div>
+        <div class="chart-box" style="height:260px"><canvas id="monthly-chart"></canvas></div>
+        <div class="exp-bar"><span class="exp-lbl">Export:</span><button class="btn btn-gh btn-sm" id="btn-csv"><i class="fa-solid fa-file-csv"></i>CSV</button><button class="btn btn-gh btn-sm" id="btn-json"><i class="fa-solid fa-file-code"></i>JSON</button></div>
+      </div>
+    </div>
+
+    <!-- ACTIVITY -->
+    <div class="page" id="page-activity">
+      <div class="ph">
+        <div><div class="ph-title">Activity <em>Log</em></div><div class="ph-sub">System event history</div></div>
+        <button class="btn btn-d btn-sm" id="btn-clear-log"><i class="fa-solid fa-trash"></i>Clear</button>
+      </div>
+      <div class="card"><div class="card-bd" id="act-log" style="padding:6px 20px"></div></div>
+    </div>
+
+    <!-- CREDENTIALS -->
+    <div class="page" id="page-creds">
+      <div class="ph"><div><div class="ph-title">Admin <em>Credentials</em></div><div class="ph-sub">Manage login details via Firebase Auth</div></div></div>
+      <!-- Current account -->
+      <div class="cred-blk">
+        <div class="cred-blk-t"><i class="fa-solid fa-id-badge"></i>Current Account</div>
+        <div class="cred-blk-s">Your active administrator session.</div>
+        <div class="cred-band"><div><div class="cred-bl">Email</div><div class="cred-bv" id="cred-email">—</div></div><span class="pill pill-a">Active</span></div>
+        <div class="cred-band"><div><div class="cred-bl">Last Sign-In</div><div class="cred-bv" id="cred-signin">—</div></div><span class="pill pill-g"><i class="fa-solid fa-shield-halved" style="font-size:8px;margin-right:3px"></i>Secured</span></div>
+      </div>
+      <!-- Re-auth -->
+      <div class="cred-blk">
+        <div class="cred-blk-t"><i class="fa-solid fa-key"></i>Verify Identity</div>
+        <div class="cred-blk-s">Required before any credential change.</div>
+        <div class="cred-notice"><i class="fa-solid fa-circle-info"></i><p>Firebase requires re-authentication before security-sensitive changes. Verify once to unlock both change forms for this session.</p></div>
+        <div class="f2">
+          <div><label class="flbl">Current Email</label><input class="finp" type="email" id="ra-email" autocomplete="email"></div>
+          <div><label class="flbl">Current Password</label><div class="pw-wrap"><input class="finp" type="password" id="ra-pass" placeholder="••••••••"><button class="pw-eye" data-eye="ra-pass"><i class="fa-regular fa-eye"></i></button></div></div>
+        </div>
+        <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-g" id="btn-reauth"><i class="fa-solid fa-unlock"></i>Verify Identity</button>
+          <div class="cred-fb" id="ra-fb"></div>
+        </div>
+      </div>
+      <!-- Change Email -->
+      <div class="cred-blk">
+        <div class="cred-blk-t"><i class="fa-solid fa-at"></i>Change Email</div>
+        <div class="cred-blk-s">Update the sign-in email address.</div>
+        <div id="email-locked" class="cred-lock"><i class="fa-solid fa-lock"></i>Verify identity above to unlock.</div>
+        <div id="email-form" style="display:none">
+          <div class="f2">
+            <div><label class="flbl">New Email</label><input class="finp" type="email" id="new-email" placeholder="new@vpaurex.com"></div>
+            <div><label class="flbl">Confirm Email</label><input class="finp" type="email" id="new-email2" placeholder="Repeat email"></div>
+          </div>
+          <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-g" id="btn-change-email"><i class="fa-solid fa-floppy-disk"></i>Update Email</button>
+            <div class="cred-fb" id="email-fb"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Change Password -->
+      <div class="cred-blk">
+        <div class="cred-blk-t"><i class="fa-solid fa-lock"></i>Change Password</div>
+        <div class="cred-blk-s">Set a new strong password.</div>
+        <div id="pass-locked" class="cred-lock"><i class="fa-solid fa-lock"></i>Verify identity above to unlock.</div>
+        <div id="pass-form" style="display:none">
+          <div class="f2">
+            <div><label class="flbl">New Password</label><div class="pw-wrap"><input class="finp" type="password" id="new-pass" placeholder="Min. 8 characters" id="new-pass"><button class="pw-eye" data-eye="new-pass"><i class="fa-regular fa-eye"></i></button></div><div class="str-wrap" id="str-wrap"><div class="str-bg"><div class="str-fill" id="str-fill"></div></div><div class="str-lbl" id="str-lbl"></div></div></div>
+            <div><label class="flbl">Confirm Password</label><div class="pw-wrap"><input class="finp" type="password" id="new-pass2" placeholder="Repeat password"><button class="pw-eye" data-eye="new-pass2"><i class="fa-regular fa-eye"></i></button></div></div>
+          </div>
+          <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-g" id="btn-change-pass"><i class="fa-solid fa-floppy-disk"></i>Update Password</button>
+            <div class="cred-fb" id="pass-fb"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main><!-- /main -->
+
+  <!-- BOTTOM NAV -->
+  <nav class="bnav" id="bnav" aria-label="Mobile navigation">
+    <div class="bnav-inner">
+      <button class="bn-item on" data-page="dash"><i class="fa-solid fa-chart-line"></i><span>Dash</span></button>
+      <button class="bn-item" data-page="orders"><i class="fa-solid fa-bag-shopping"></i><span>Orders</span><span class="bn-badge" id="bn-badge"></span></button>
+      <button class="bn-item" data-page="products"><i class="fa-solid fa-gem"></i><span>Products</span></button>
+      <button class="bn-item" data-page="users"><i class="fa-regular fa-user"></i><span>Users</span></button>
+      <button class="bn-item" id="bn-more"><i class="fa-solid fa-grid-2"></i><span>More</span></button>
+    </div>
+  </nav>
+
+  <!-- MORE SHEET (mobile) -->
+  <div class="ms-overlay" id="ms-overlay"></div>
+  <div class="more-sheet" id="more-sheet">
+    <div class="ms-handle"></div>
+    <div class="ms-head">More Options</div>
+    <div class="ms-grid">
+      <div class="ms-item" data-page="reports"><i class="fa-solid fa-chart-column"></i>Reports</div>
+      <div class="ms-item" data-page="addprod"><i class="fa-solid fa-plus"></i>Add Product</div>
+      <div class="ms-item" data-page="activity"><i class="fa-solid fa-clock-rotate-left"></i>Activity</div>
+      <div class="ms-item" data-page="creds"><i class="fa-solid fa-shield-halved"></i>Credentials</div>
+      <div class="ms-item" id="ms-theme"><i class="fa-solid fa-circle-half-stroke"></i>Theme</div>
+      <div class="ms-item danger" id="ms-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i>Sign Out</div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- ORDER STATUS MODAL -->
+<div class="modal-bg" id="modal-status" role="dialog" aria-modal="true" aria-labelledby="mstatus-title">
+  <div class="modal" style="max-width:380px">
+    <button class="modal-close" data-close-modal="modal-status" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    <div class="modal-title" id="mstatus-title">Update <em>Status</em></div>
+    <div style="margin-bottom:14px">
+      <div style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx2);margin-bottom:5px">Order ID</div>
+      <div id="mstatus-id" style="font-family:'Cormorant Garamond',serif;font-size:15px;color:var(--gold)"></div>
+    </div>
+    <div style="margin-bottom:18px"><label class="flbl">New Status</label>
+      <select class="fsel" id="mstatus-sel"><option>Pending</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select>
+    </div>
+    <div style="display:flex;gap:7px">
+      <button class="btn btn-g" id="btn-apply-status"><i class="fa-solid fa-check"></i>Apply</button>
+      <button class="btn btn-gh" data-close-modal="modal-status">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT PRODUCT MODAL -->
+<div class="modal-bg" id="modal-edit" role="dialog" aria-modal="true" aria-labelledby="medit-title">
+  <div class="modal">
+    <button class="modal-close" data-close-modal="modal-edit" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    <div class="modal-title" id="medit-title">Edit <em>Product</em></div>
+    <input type="hidden" id="edit-key">
+    <div class="f2">
+      <div><label class="flbl">Name</label><input class="finp" id="edit-name"></div>
+      <div><label class="flbl">Price (₹)</label><input class="finp" type="number" id="edit-price"></div>
+      <div><label class="flbl">Discount %</label><input class="finp" type="number" id="edit-disc"></div>
+      <div><label class="flbl">Stock</label><input class="finp" type="number" id="edit-stock"></div>
+      <div class="fspan"><label class="flbl">Image URL</label><input class="finp" id="edit-img"></div>
+      <div class="fspan"><label class="flbl">Description</label><textarea class="ftxt" id="edit-desc" rows="3"></textarea></div>
+    </div>
+    <div style="margin-top:18px;display:flex;gap:7px">
+      <button class="btn btn-g" id="btn-apply-edit"><i class="fa-solid fa-floppy-disk"></i>Save Changes</button>
+      <button class="btn btn-gh" data-close-modal="modal-edit">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ORDER DETAIL PANEL -->
+<div class="detail-panel" id="detail-panel" role="complementary" aria-label="Order details">
+  <div class="dp-head">
+    <div class="dp-title">Order <em>Detail</em></div>
+    <button class="dp-close" id="dp-close" aria-label="Close detail panel"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div class="dp-body" id="dp-body"></div>
+</div>
+<div class="sb-overlay" id="dp-overlay" style="z-index:699"></div>
+</div><!-- /app wrap needed for overlay -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   VP AUREX — Admin Orchestrator  v3.0
+   All functions event-driven. No inline onclick = no ReferenceError.
+═══════════════════════════════════════════════════════════ */
+
+/* ── FIREBASE ─────────────────────────────────────────── */
+firebase.initializeApp({
+  apiKey:"AIzaSyDtwC9VQ1cT2-HgvdYjfgu573qUHxAPPQQ",
+  authDomain:"vpaurex-42eef.firebaseapp.com",
+  databaseURL:"https://vpaurex-42eef-default-rtdb.firebaseio.com",
+  projectId:"vpaurex-42eef",
+  storageBucket:"vpaurex-42eef.firebasestorage.app",
+  messagingSenderId:"575670373529",
+  appId:"1:575670373529:web:f86a21ed8f361d1c8cbc08"
+});
+const DB   = firebase.database();
+const AUTH = firebase.auth();
+
+/* ── STATE ────────────────────────────────────────────── */
+let allOrders=[], allProds=[], allUsers=[], actLog=[], notifStore=[];
+let ordFilter='all', ordPage=1, usrPage=1;
+let ordSort={k:'timestamp',d:-1};
+let pendingOrdKey=null, reauthDone=false;
+let loginAttempts=0, lockUntil=0;
+let charts={rev:null,pay:null,status:null,monthly:null};
+const PG=10;
+
+/* ── HELPERS ──────────────────────────────────────────── */
+const $  = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const san = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const inr = n => '₹'+Number(n||0).toLocaleString('en-IN');
+const dark = () => document.documentElement.getAttribute('data-theme')==='dark';
+const gc  = () => dark()?'rgba(255,255,255,.05)':'rgba(0,0,0,.07)';
+const tc  = () => dark()?'#7a7060':'#8a8070';
+
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+function retrieve(k,fb=null){try{const v=localStorage.getItem(k);return v!==null?JSON.parse(v):fb}catch{return fb}}
+
+/* ── TOAST ────────────────────────────────────────────── */
+function toast(msg,type='info',dur=4000){
+  const root=$('#toast-root');
+  while(root.children.length>=4)root.firstChild?.remove();
+  const icons={ok:'<i class="fa-solid fa-check"></i>',err:'<i class="fa-solid fa-xmark"></i>',info:'<i class="fa-solid fa-info"></i>'};
+  const titles={ok:'Success',err:'Error',info:'Notice'};
+  const el=document.createElement('div');
+  el.className='toast';
+  el.innerHTML=`<div class="toast-ico ${type}">${icons[type]||icons.info}</div><div><div class="toast-t">${titles[type]||'Notice'}</div><div class="toast-m">${san(msg)}</div></div>`;
+  root.appendChild(el);
+  setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),280)},dur);
+}
+
+/* ── NAVIGATION ───────────────────────────────────────── */
+const PAGE_TITLES={dash:'Dashboard',orders:'Orders',products:'Products',addprod:'Add Product',users:'Users',reports:'Reports',activity:'Activity Log',creds:'Credentials'};
+const MAIN_PAGES=['dash','orders','products','users'];
+
+function goPage(id){
+  $$('.page').forEach(p=>p.classList.remove('active'));
+  $$('.nav-link').forEach(n=>n.classList.remove('active'));
+  $$('.bn-item').forEach(b=>b.classList.remove('on'));
+  const page=$('#page-'+id);
+  if(page)page.classList.add('active');
+  const navLink=$('#n-'+id);
+  if(navLink)navLink.classList.add('active');
+  $$('.bn-item[data-page="'+id+'"]').forEach(b=>b.classList.add('on'));
+  $('#tb-page').textContent=PAGE_TITLES[id]||id;
+  closeSidebar(); closeMoreSheet();
+  /* Refresh charts when revisiting */
+  if(id==='dash')setTimeout(rebuildAllCharts,80);
+  if(id==='reports')setTimeout(()=>buildMonthlyChart(),80);
+}
+
+/* ── SIDEBAR ──────────────────────────────────────────── */
+function openSidebar(){$('#sidebar').classList.add('open');$('#sb-overlay').classList.add('show')}
+function closeSidebar(){$('#sidebar').classList.remove('open');$('#sb-overlay').classList.remove('show')}
+function toggleSidebar(){$('#sidebar').classList.contains('open')?closeSidebar():openSidebar()}
+
+/* ── MORE SHEET ───────────────────────────────────────── */
+function openMoreSheet(){$('#more-sheet').classList.add('open');$('#ms-overlay').style.display='block'}
+function closeMoreSheet(){$('#more-sheet').classList.remove('open');$('#ms-overlay').style.display='none'}
+
+/* ── MODAL ────────────────────────────────────────────── */
+function openModal(id){const m=$('#'+id);if(m){m.classList.add('open');document.body.style.overflow='hidden'}}
+function closeModal(id){const m=$('#'+id);if(m){m.classList.remove('open');document.body.style.overflow=''}}
+
+/* ── DETAIL PANEL ─────────────────────────────────────── */
+function openDetail(ord){
+  const dp=$('#detail-panel');
+  const ov=$('#dp-overlay');
+  const products=Array.isArray(ord.products)?ord.products.map(p=>`<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:11px"><span>${san(p.name||'Item')} ×${p.qty||1}</span><span style="color:var(--gold)">${inr(p.price*(p.qty||1))}</span></div>`).join(''):'—';
+  const dt=ord.timestamp?new Date(ord.timestamp).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+  $('#dp-body').innerHTML=`
+    <div class="dp-row"><div class="dp-lbl">Order ID</div><div class="dp-val" style="color:var(--gold);font-family:'Cormorant Garamond',serif;font-size:15px">${san(ord.orderId||ord._key)}</div></div>
+    <div class="dp-row"><div class="dp-lbl">Customer</div><div class="dp-val">${san(ord.name||'Guest')}</div></div>
+    <div class="dp-row"><div class="dp-lbl">Phone</div><div class="dp-val">${san(ord.phone||'—')}</div></div>
+    <div class="dp-row"><div class="dp-lbl">Email</div><div class="dp-val">${san(ord.email||'—')}</div></div>
+    <div class="dp-row"><div class="dp-lbl">Address</div><div class="dp-val">${ord.address?san([ord.address.line1,ord.address.city,ord.address.state,ord.address.pincode].filter(Boolean).join(', ')):'—'}</div></div>
+    <div class="dp-row"><div class="dp-lbl">Payment</div><div class="dp-val">${san(ord.paymentMethod||'—')}</div></div>
+    <div class="dp-row"><div class="dp-lbl">Status</div><div class="dp-val"><span class="pill ${pClass(ord.orderStatus)}">${san(ord.orderStatus||'Pending')}</span></div></div>
+    <div class="dp-row"><div class="dp-lbl">Date</div><div class="dp-val">${dt}</div></div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--b2)">
+      <div style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx2);margin-bottom:10px">Items</div>
+      ${products}
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--b2);display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:11px;color:var(--tx2)">Total</span>
+      <span style="font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--gold)">${inr(ord.totalAmount)}</span>
+    </div>
+    <div style="margin-top:18px;display:flex;gap:7px">
+      <button class="btn btn-g btn-sm" id="dp-update-btn" data-key="${san(ord._key)}" data-status="${san(ord.orderStatus||'Pending')}" data-id="${san(ord.orderId||ord._key)}">
+        <i class="fa-solid fa-pen"></i>Update Status
+      </button>
+    </div>`;
+  dp.classList.add('open');
+  ov.classList.add('show');
+  document.body.style.overflow='hidden';
+}
+function closeDetail(){
+  $('#detail-panel').classList.remove('open');
+  $('#dp-overlay').classList.remove('show');
+  document.body.style.overflow='';
+}
+
+/* ── THEME ────────────────────────────────────────────── */
+function initTheme(){
+  const saved=retrieve('aurex_theme','dark');
+  document.documentElement.setAttribute('data-theme',saved);
+}
+function toggleTheme(){
+  const curr=document.documentElement.getAttribute('data-theme')||'dark';
+  const next=curr==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',next);
+  store('aurex_theme',next);
+  setTimeout(rebuildAllCharts,100);
+}
+
+/* ── NOTIF

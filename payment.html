@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VP AUREX | Secure Checkout</title>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+  <!-- Fonts & Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+  <style>
+    /* ══════════════════════════════════════
+       DESIGN TOKENS
+    ══════════════════════════════════════ */
+    :root {
+      --gold:        #c9a84c;
+      --gold-bright: #f0c060;
+      --gold-dim:    #6b4e18;
+      --gold-glow:   rgba(201,168,76,0.28);
+      --gold-glass:  rgba(201,168,76,0.07);
+      --bg:          #020202;
+      --surface:     rgba(255,255,255,0.03);
+      --surface-2:   rgba(255,255,255,0.055);
+      --border:      rgba(201,168,76,0.18);
+      --border-hi:   rgba(201,168,76,0.55);
+      --white:       #ffffff;
+      --grey:        #666666;
+      --grey-l:      #999999;
+      --error:       rgba(255,80,80,0.85);
+      --success:     rgba(80,210,130,0.85);
+      --ease:        cubic-bezier(0.25,0.46,0.45,0.94);
+      --ease-out:    cubic-bezier(0.16,1,0.3,1);
+      --ease-spring: cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--white);
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    /* ══════════════════════════════════════
+       ANIMATED BACKGROUND
+    ══════════════════════════════════════ */
+    .bg-layer {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+    }
+
+    .bg-orb {
+      position: absolute; border-radius: 50%;
+      filter: blur(120px); will-change: transform;
+    }
+    .orb-1 {
+      width: 700px; height: 700px;
+      background: radial-gradient(circle, rgba(201,168,76,0.055) 0%, transparent 70%);
+      top: -20%; left: -15%;
+      animation: orb-drift 24s ease-in-out infinite alternate;
+    }
+    .orb-2 {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(201,168,76,0.04) 0%, transparent 70%);
+      bottom: -10%; right: -10%;
+      animation: orb-drift 30s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes orb-drift {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(50px,-40px) scale(1.08); }
+    }
+
+    /* Grain */
+    .bg-grain {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      opacity: 0.4;
+    }
+
+    /* ══════════════════════════════════════
+       CUSTOM CURSOR
+    ══════════════════════════════════════ */
+    .cur-dot {
+      position: fixed; width: 5px; height: 5px;
+      background: var(--gold-bright); border-radius: 50%;
+      pointer-events: none; z-index: 99999;
+      transform: translate(-50%,-50%);
+    }
+    .cur-ring {
+      position: fixed; width: 28px; height: 28px;
+      border: 1px solid rgba(201,168,76,0.45); border-radius: 50%;
+      pointer-events: none; z-index: 99998;
+      transform: translate(-50%,-50%);
+      transition: width 0.3s var(--ease-out), height 0.3s var(--ease-out), border-color 0.3s;
+    }
+    .cur-ring.active { width: 42px; height: 42px; border-color: var(--gold); }
+
+    /* ══════════════════════════════════════
+       PAGE LOADER
+    ══════════════════════════════════════ */
+    #loader {
+      position: fixed; inset: 0; z-index: 99990;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+      transition: opacity 0.7s var(--ease), visibility 0.7s;
+    }
+    #loader.gone { opacity: 0; visibility: hidden; }
+
+    .loader-mark {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 20px; font-weight: 900; letter-spacing: 8px;
+      color: var(--gold);
+      animation: l-pulse 1.4s ease-in-out infinite alternate;
+    }
+    @keyframes l-pulse {
+      from { opacity: 0.35; letter-spacing: 8px; }
+      to   { opacity: 1;    letter-spacing: 11px; }
+    }
+    .loader-track {
+      width: 160px; height: 1px;
+      background: rgba(201,168,76,0.12);
+    }
+    .loader-fill {
+      height: 100%;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      animation: l-fill 1.8s var(--ease-out) forwards;
+    }
+    @keyframes l-fill { from { width: 0; } to { width: 100%; } }
+
+    /* ══════════════════════════════════════
+       SUCCESS OVERLAY
+    ══════════════════════════════════════ */
+    #success-overlay {
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(0,0,0,0.96);
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 28px;
+      text-align: center; padding: 40px;
+    }
+    #success-overlay.show { display: flex; }
+
+    .success-ring {
+      width: 90px; height: 90px;
+      border: 1px solid var(--gold);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 36px; color: var(--gold);
+      box-shadow: 0 0 40px var(--gold-glow);
+      animation: success-pop 0.6s var(--ease-spring) both;
+    }
+    @keyframes success-pop {
+      from { transform: scale(0.5); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .success-id {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px; letter-spacing: 3px; color: var(--grey-l);
+    }
+    .success-id span { color: var(--gold); }
+
+    /* ══════════════════════════════════════
+       LAYOUT SHELL
+    ══════════════════════════════════════ */
+    .page-wrap {
+      position: relative; z-index: 10;
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center;
+      padding: 28px 20px 60px;
+    }
+
+    /* ── Top nav strip ── */
+    .top-strip {
+      width: 100%; max-width: 980px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 48px;
+    }
+
+    .back-link {
+      display: inline-flex; align-items: center; gap: 9px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+      color: var(--grey-l); text-decoration: none;
+      border: 1px solid var(--border); border-radius: 2px;
+      padding: 10px 18px;
+      transition: color 0.3s, border-color 0.3s, background 0.3s, transform 0.3s var(--ease-out);
+      cursor: none;
+    }
+    .back-link:hover {
+      color: var(--gold); border-color: var(--gold);
+      background: var(--gold-glass); transform: translateX(-3px);
+    }
+    .back-link i { transition: transform 0.3s var(--ease-out); }
+    .back-link:hover i { transform: translateX(-3px); }
+
+    .secure-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px; letter-spacing: 2px; color: var(--grey);
+    }
+    .secure-badge i { color: var(--gold); font-size: 12px; }
+
+    /* ── Page title ── */
+    .page-title-block {
+      text-align: center; margin-bottom: 44px;
+      animation: fade-up 0.9s 0.2s var(--ease-out) both;
+    }
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .page-eyebrow {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px; letter-spacing: 5px; color: var(--gold);
+      text-transform: uppercase; margin-bottom: 12px;
+    }
+    .page-h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(22px, 5vw, 40px); font-weight: 900;
+      letter-spacing: 5px; text-transform: uppercase; color: var(--white);
+    }
+    .page-h1 span { color: var(--gold); }
+    .page-sub {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 17px; font-style: italic; font-weight: 300;
+      color: rgba(255,255,255,0.35); margin-top: 10px; letter-spacing: 1px;
+    }
+
+    /* ── Two-column layout ── */
+    .checkout-layout {
+      width: 100%; max-width: 980px;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 28px;
+      align-items: start;
+      animation: fade-up 1s 0.4s var(--ease-out) both;
+    }
+
+    /* ══════════════════════════════════════
+       GLASS CARD
+    ══════════════════════════════════════ */
+    .glass-card {
+      background: rgba(10,10,10,0.75);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      display: flex; align-items: center; gap: 12px;
+    }
+
+    .card-header-icon {
+      width: 34px; height: 34px;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--gold); font-size: 13px;
+      background: var(--gold-glass);
+      flex-shrink: 0;
+    }
+
+    .card-header-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase;
+      color: var(--white);
+    }
+
+    .card-body { padding: 24px; }
+
+    /* ══════════════════════════════════════
+       PAYMENT METHOD SELECTORS
+    ══════════════════════════════════════ */
+    .method-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .method-option {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 8px;
+      padding: 16px 20px;
+      cursor: none;
+      display: flex; align-items: center; gap: 16px;
+      transition: border-color 0.35s, background 0.35s, transform 0.3s var(--ease-out);
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* shimmer on hover */
+    .method-option::after {
+      content: '';
+      position: absolute; top: 0; left: -100%; width: 60%; height: 100%;
+      background: linear-gradient(105deg, transparent, rgba(201,168,76,0.06), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.6s var(--ease-out);
+      pointer-events: none;
+    }
+    .method-option:hover::after { left: 160%; }
+    .method-option:hover {
+      border-color: rgba(201,168,76,0.3);
+      background: rgba(201,168,76,0.04);
+      transform: translateX(4px);
+    }
+
+    .method-option.selected {
+      border-color: var(--gold);
+      background: rgba(201,168,76,0.08);
+      box-shadow: 0 0 20px rgba(201,168,76,0.08), inset 0 0 20px rgba(201,168,76,0.03);
+    }
+
+    /* Custom radio */
+    .method-radio {
+      width: 18px; height: 18px;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color 0.3s;
+    }
+    .method-option.selected .method-radio { border-color: var(--gold); }
+    .method-radio-dot {
+      width: 8px; height: 8px;
+      background: var(--gold); border-radius: 50%;
+      transform: scale(0);
+      transition: transform 0.35s var(--ease-spring);
+      box-shadow: 0 0 8px var(--gold-glow);
+    }
+    .method-option.selected .method-radio-dot { transform: scale(1); }
+
+    .method-icon {
+      font-size: 18px; color: var(--grey-l);
+      width: 24px; text-align: center;
+      transition: color 0.3s;
+    }
+    .method-option.selected .method-icon { color: var(--gold); }
+
+    .method-label { flex: 1; }
+    .method-name {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px; letter-spacing: 1.5px; color: var(--white);
+      margin-bottom: 3px;
+    }
+    .method-desc {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 14px; font-style: italic; color: var(--grey);
+    }
+
+    .method-tag {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 7px; letter-spacing: 1.5px; text-transform: uppercase;
+      background: var(--gold-glass); border: 1px solid var(--border);
+      color: var(--gold); padding: 4px 8px; border-radius: 2px;
+    }
+
+    /* ══════════════════════════════════════
+       CARD FORM
+    ══════════════════════════════════════ */
+    #card-section {
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height 0.55s var(--ease-out), opacity 0.4s, margin-top 0.3s;
+    }
+    #card-section.open {
+      max-height: 320px; opacity: 1;
+      margin-top: 20px;
+    }
+
+    /* Card visual */
+    .card-visual {
+      background: linear-gradient(135deg, #1a1a1a 0%, #0d0d0d 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-visual::before {
+      content: '';
+      position: absolute; top: -30%; right: -10%;
+      width: 200px; height: 200px;
+      background: radial-gradient(circle, rgba(201,168,76,0.08) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+    .card-chip {
+      width: 34px; height: 26px;
+      background: linear-gradient(135deg, #c9a84c, #8a6520);
+      border-radius: 4px; margin-bottom: 16px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+    .card-num-display {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 16px; letter-spacing: 3px; color: rgba(255,255,255,0.7);
+      margin-bottom: 14px; font-weight: 400;
+    }
+    .card-meta {
+      display: flex; justify-content: space-between; align-items: flex-end;
+    }
+    .card-meta-label {
+      font-size: 9px; letter-spacing: 1.5px; color: var(--grey); margin-bottom: 3px;
+      font-family: 'Orbitron', sans-serif; text-transform: uppercase;
+    }
+    .card-meta-val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px; letter-spacing: 2px; color: rgba(255,255,255,0.8);
+    }
+    .card-brand { font-size: 22px; color: var(--gold); }
+
+    /* Inputs */
+    .field { margin-bottom: 12px; }
+    .field-label {
+      display: block;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 8px; letter-spacing: 2px; text-transform: uppercase;
+      color: var(--grey); margin-bottom: 7px;
+    }
+
+    .field-input {
+      width: 100%;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--white);
+      padding: 13px 16px;
+      border-radius: 6px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px; letter-spacing: 2px;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s, background 0.3s;
+      -webkit-appearance: none;
+    }
+    .field-input::placeholder { color: rgba(255,255,255,0.18); letter-spacing: 1px; }
+    .field-input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px rgba(201,168,76,0.2), 0 0 16px rgba(201,168,76,0.08);
+      background: rgba(201,168,76,0.04);
+    }
+    .field-input.err { border-color: rgba(255,80,80,0.6); }
+
+    .field-row { display: flex; gap: 10px; }
+    .field-row .field { flex: 1; margin-bottom: 0; }
+
+    .field-hint {
+      font-size: 11px; color: rgba(255,80,80,0.8); margin-top: 5px;
+      font-style: italic; display: none;
+    }
+    .field-input.err + .field-hint { display: block; }
+
+    /* ══════════════════════════════════════
+       UPI SECTION
+    ══════════════════════════════════════ */
+    #upi-section {
+      overflow: hidden; max-height: 0; opacity: 0;
+      transition: max-height 0.55s var(--ease-out), opacity 0.4s, margin-top 0.3s;
+    }
+    #upi-section.open { max-height: 380px; opacity: 1; margin-top: 20px; }
+
+    .upi-box {
+      background: rgba(0,0,0,0.4);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .qr-frame {
+      display: inline-block;
+      padding: 12px;
+      background: #fff;
+      border-radius: 8px;
+      margin: 0 auto 16px;
+      box-shadow: 0 0 30px rgba(201,168,76,0.15);
+    }
+    .qr-frame img { display: block; width: 160px; height: 160px; border-radius: 4px; }
+
+    .upi-id {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px; letter-spacing: 1.5px; color: var(--grey-l);
+      margin-bottom: 6px;
+    }
+    .upi-note {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 14px; font-style: italic; color: var(--grey);
+    }
+
+    .upi-confirm-btn {
+      margin-top: 16px;
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+      padding: 13px;
+      border-radius: 6px;
+      cursor: none;
+      transition: background 0.3s, color 0.3s, box-shadow 0.3s, transform 0.3s var(--ease-out);
+      position: relative; overflow: hidden;
+    }
+    .upi-confirm-btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: var(--gold);
+      transform: scaleX(0); transform-origin: left;
+      transition: transform 0.4s var(--ease-out);
+      z-index: 0;
+    }
+    .upi-confirm-btn span { position: relative; z-index: 1; }
+    .upi-confirm-btn:hover::before { transform: scaleX(1); }
+    .upi-confirm-btn:hover { color: #000; box-shadow: 0 0 24px var(--gold-glow); transform: translateY(-2px); }
+
+    /* ══════════════════════════════════════
+       COD SECTION
+    ══════════════════════════════════════ */
+    #cod-section {
+      overflow: hidden; max-height: 0; opacity: 0;
+      transition: max-height 0.55s var(--ease-out), opacity 0.4s, margin-top 0.3s;
+    }
+    #cod-section.open { max-height: 160px; opacity: 1; margin-top: 20px; }
+
+    .cod-info {
+      background: rgba(201,168,76,0.04);
+      border: 1px solid rgba(201,168,76,0.15);
+      border-radius: 8px;
+      padding: 18px 20px;
+      display: flex; gap: 14px; align-items: flex-start;
+    }
+    .cod-info i { color: var(--gold); font-size: 16px; margin-top: 2px; flex-shrink: 0; }
+    .cod-info-text { }
+    .cod-info-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px; letter-spacing: 1.5px; color: var(--white); margin-bottom: 5px;
+    }
+    .cod-info-body {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 15px; font-style: italic; color: var(--grey-l); line-height: 1.5;
+    }
+
+    /* ══════════════════════════════════════
+       PAY BUTTON
+    ══════════════════════════════════════ */
+    .pay-btn-wrap { margin-top: 24px; }
+
+    #pay-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #d4a843 0%, #c9a84c 45%, #b8902e 100%);
+      color: #000;
+      border: none;
+      padding: 18px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px; font-weight: 700;
+      letter-spacing: 3px; text-transform: uppercase;
+      border-radius: 8px;
+      cursor: none;
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      position: relative; overflow: hidden;
+      transition: transform 0.4s var(--ease-out), box-shadow 0.4s var(--ease-out), opacity 0.3s;
+      box-shadow:
+        0 6px 28px rgba(201,168,76,0.28),
+        inset 0 1px 0 rgba(255,255,255,0.18);
+    }
+
+    /* Shimmer sweep */
+    #pay-btn::before {
+      content: '';
+      position: absolute; top: 0; left: -100%; width: 60%; height: 100%;
+      background: linear-gradient(105deg, transparent, rgba(255,255,255,0.22), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.6s var(--ease-out);
+    }
+    #pay-btn:hover::before { left: 160%; }
+    #pay-btn:not(:disabled):hover {
+      transform: translateY(-4px);
+      box-shadow: 0 16px 48px rgba(201,168,76,0.45), inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+    #pay-btn:active { transform: translateY(0) scale(0.98); }
+    #pay-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    #pay-btn .btn-spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    #pay-btn.loading .btn-spinner { display: block; }
+    #pay-btn.loading .btn-label { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Trust badges */
+    .trust-row {
+      display: flex; align-items: center; justify-content: center;
+      gap: 20px; margin-top: 18px; flex-wrap: wrap;
+    }
+    .trust-item {
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 8px; letter-spacing: 1.5px; color: var(--grey);
+    }
+    .trust-item i { color: var(--gold-dim); }
+
+    /* ══════════════════════════════════════
+       ORDER SUMMARY (right column)
+    ══════════════════════════════════════ */
+    .summary-card { position: sticky; top: 28px; }
+
+    .summary-items { padding: 20px 24px; }
+
+    .summary-item {
+      display: flex; gap: 14px; align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .summary-item:last-child { border-bottom: none; }
+
+    .summary-img {
+      width: 52px; height: 52px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden; flex-shrink: 0;
+    }
+    .summary-img img {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+
+    .summary-info { flex: 1; min-width: 0; }
+    .summary-name {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px; letter-spacing: 1px; color: var(--white);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+    .summary-cat {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 13px; font-style: italic; color: var(--grey);
+    }
+    .summary-price {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px; color: var(--gold); flex-shrink: 0;
+    }
+
+    /* Empty state */
+    .summary-empty {
+      padding: 30px 24px; text-align: center;
+    }
+    .summary-empty i { font-size: 28px; color: var(--gold-dim); margin-bottom: 12px; }
+    .summary-empty p {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 16px; font-style: italic; color: var(--grey);
+    }
+
+    /* Totals */
+    .summary-totals {
+      padding: 18px 24px;
+      border-top: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .total-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px;
+    }
+    .total-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px; letter-spacing: 1.5px; color: var(--grey);
+    }
+    .total-val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px; color: var(--grey-l);
+    }
+
+    .total-row.grand .total-label { color: var(--gold); font-size: 10px; }
+    .total-row.grand .total-val { color: var(--gold); font-size: 18px; }
+
+    .summary-divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+      margin: 12px 0;
+    }
+
+    .summary-note {
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 14px;
+      background: rgba(201,168,76,0.04);
+      border: 1px solid rgba(201,168,76,0.12);
+      border-radius: 6px;
+      margin-top: 14px;
+    }
+    .summary-note i { color: var(--gold); font-size: 12px; flex-shrink: 0; }
+    .summary-note p {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 13px; font-style: italic; color: var(--grey-l); line-height: 1.4;
+    }
+
+    /* ══════════════════════════════════════
+       FIELD VALIDATION ANIMATION
+    ══════════════════════════════════════ */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%       { transform: translateX(-6px); }
+      40%       { transform: translateX(6px); }
+      60%       { transform: translateX(-4px); }
+      80%       { transform: translateX(4px); }
+    }
+    .shake { animation: shake 0.4s var(--ease); }
+
+    /* ══════════════════════════════════════
+       RESPONSIVE
+    ══════════════════════════════════════ */
+    @media (max-width: 780px) {
+      .checkout-layout {
+        grid-template-columns: 1fr;
+      }
+      .summary-card {
+        position: static;
+        order: -1;
+      }
+      .page-wrap { padding: 20px 16px 60px; }
+      .top-strip { margin-bottom: 32px; }
+    }
+
+    @media (max-width: 480px) {
+      .page-h1 { letter-spacing: 3px; }
+      .field-row { flex-direction: column; }
+      .trust-row { gap: 12px; }
+      .cur-dot, .cur-ring { display: none; }
+      body { cursor: auto; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cursor -->
+  <div class="cur-dot" id="curDot"></div>
+  <div class="cur-ring" id="curRing"></div>
+
+  <!-- Loader -->
+  <div id="loader">
+    <div class="loader-mark">VP AUREX</div>
+    <div class="loader-track"><div class="loader-fill"></div></div>
+  </div>
+
+  <!-- Success Overlay -->
+  <div id="success-overlay">
+    <div class="success-ring"><i class="fa-solid fa-check"></i></div>
+    <div>
+      <div style="font-family:'Orbitron',sans-serif;font-size:16px;font-weight:900;letter-spacing:4px;color:#fff;margin-bottom:10px;">ORDER CONFIRMED</div>
+      <div class="success-id">Order ID: <span id="success-order-id">—</span></div>
+    </div>
+    <div style="font-family:'Cormorant Garamond',serif;font-size:18px;font-style:italic;color:#888;max-width:320px;text-align:center;line-height:1.6;">
+      Thank you for choosing VP Aurex. Your luxury item is on its way.
+    </div>
+    <div style="font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:2px;color:#555;">Redirecting to home…</div>
+  </div>
+
+  <!-- Background -->
+  <div class="bg-layer">
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+  </div>
+  <div class="bg-grain"></div>
+
+  <!-- ══ PAGE ══ -->
+  <div class="page-wrap">
+
+    <!-- Top strip -->
+    <div class="top-strip">
+      <a href="checkout.html" class="back-link">
+        <i class="fa-solid fa-arrow-left"></i>
+        Back
+      </a>
+      <div class="secure-badge">
+        <i class="fa-solid fa-shield-halved"></i>
+        256-bit Secured
+      </div>
+    </div>
+
+    <!-- Title -->
+    <div class="page-title-block">
+      <p class="page-eyebrow">Step 3 of 3 &nbsp;·&nbsp; Final Step</p>
+      <h1 class="page-h1">VP <span>AUREX</span> Pay</h1>
+      <p class="page-sub">Choose your preferred payment method below.</p>
+    </div>
+
+    <!-- Two-column layout -->
+    <div class="checkout-layout">
+
+      <!-- LEFT — Payment methods -->
+      <div>
+
+        <!-- Method selector card -->
+        <div class="glass-card" style="margin-bottom: 20px;">
+          <div class="card-header">
+            <div class="card-header-icon"><i class="fa-solid fa-credit-card"></i></div>
+            <div class="card-header-title">Payment Method</div>
+          </div>
+          <div class="card-body">
+            <div class="method-list">
+
+              <!-- COD -->
+              <div class="method-option selected" id="opt-cod" onclick="selectMethod('cod')">
+                <div class="method-radio"><div class="method-radio-dot"></div></div>
+                <div class="method-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
+                <div class="method-label">
+                  <div class="method-name">Cash on Delivery</div>
+                  <div class="method-desc">Pay when your order arrives</div>
+                </div>
+                <div class="method-tag">Free</div>
+              </div>
+
+              <!-- UPI -->
+              <div class="method-option" id="opt-upi" onclick="selectMethod('upi')">
+                <div class="method-radio"><div class="method-radio-dot"></div></div>
+                <div class="method-icon"><i class="fa-solid fa-qrcode"></i></div>
+                <div class="method-label">
+                  <div class="method-name">UPI / QR Code</div>
+                  <div class="method-desc">Scan & pay instantly via any UPI app</div>
+                </div>
+                <div class="method-tag">Instant</div>
+              </div>
+
+              <!-- Card -->
+              <div class="method-option" id="opt-card" onclick="selectMethod('card')">
+                <div class="method-radio"><div class="method-radio-dot"></div></div>
+                <div class="method-icon"><i class="fa-solid fa-credit-card"></i></div>
+                <div class="method-label">
+                  <div class="method-name">Credit / Debit Card</div>
+                  <div class="method-desc">Visa, Mastercard, RuPay accepted</div>
+                </div>
+                <div class="method-tag">Secure</div>
+              </div>
+
+            </div>
+
+            <!-- COD info panel -->
+            <div id="cod-section" class="open">
+              <div class="cod-info">
+                <i class="fa-solid fa-circle-info"></i>
+                <div class="cod-info-text">
+                  <div class="cod-info-title">Cash on Delivery</div>
+                  <div class="cod-info-body">Pay in cash upon receiving your order. No advance payment required. Available across all serviceable PIN codes.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- UPI panel -->
+            <div id="upi-section">
+              <div class="upi-box">
+                <div class="qr-frame">
+                  <img
+                    src="https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=upi://pay?pa=nageshwreyadave9876@okhdfcbank%26pn=VPAurex%26cu=INR"
+                    alt="UPI QR Code"
+                    loading="lazy">
+                </div>
+                <p class="upi-id">nageshwreyadave9876@okhdfcbank</p>
+                <p class="upi-note">Open PhonePe, GPay, or Paytm · Scan · Pay · Tap below</p>
+                <button class="upi-confirm-btn" onclick="processOrder('Paid via UPI')">
+                  <span><i class="fa-solid fa-check-circle" style="margin-right:8px;"></i>I Have Paid</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card panel -->
+            <div id="card-section">
+              <!-- Live card visual -->
+              <div class="card-visual">
+                <div class="card-chip"></div>
+                <div class="card-num-display" id="card-display">•••• &nbsp;•••• &nbsp;•••• &nbsp;••••</div>
+                <div class="card-meta">
+                  <div>
+                    <div class="card-meta-label">Card Holder</div>
+                    <div class="card-meta-val" id="card-name-display">YOUR NAME</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div class="card-meta-label">Expires</div>
+                    <div class="card-meta-val" id="card-exp-display">MM/YY</div>
+                  </div>
+                  <div class="card-brand"><i class="fa-brands fa-cc-visa"></i></div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="c-num">Card Number</label>
+                <input class="field-input" type="tel" id="c-num" placeholder="1234 5678 9012 3456" maxlength="19" inputmode="numeric" autocomplete="cc-number">
+                <div class="field-hint">Please enter a valid 16-digit card number.</div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="c-name">Name on Card</label>
+                <input class="field-input" type="text" id="c-name" placeholder="Full Name" autocomplete="cc-name">
+                <div class="field-hint">Name cannot be empty.</div>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label class="field-label" for="c-exp">Expiry</label>
+                  <input class="field-input" type="tel" id="c-exp" placeholder="MM/YY" maxlength="5" inputmode="numeric" autocomplete="cc-exp">
+                  <div class="field-hint">Enter valid expiry.</div>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="c-cvv">CVV</label>
+                  <input class="field-input" type="password" id="c-cvv" placeholder="•••" maxlength="3" inputmode="numeric" autocomplete="cc-csc">
+                  <div class="field-hint">Enter valid CVV.</div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Pay button (shown when not UPI) -->
+        <div class="pay-btn-wrap" id="pay-btn-wrap">
+          <button id="pay-btn" onclick="handlePayment()">
+            <div class="btn-spinner"></div>
+            <span class="btn-label">
+              <i class="fa-solid fa-lock" style="margin-right:10px;font-size:11px;"></i>
+              Confirm &amp; Place Order
+            </span>
+          </button>
+          <div class="trust-row">
+            <div class="trust-item"><i class="fa-solid fa-shield-halved"></i> SSL Encrypted</div>
+            <div class="trust-item"><i class="fa-solid fa-rotate-left"></i> Easy Returns</div>
+            <div class="trust-item"><i class="fa-solid fa-headset"></i> 24/7 Support</div>
+          </div>
+        </div>
+
+      </div><!-- end left col -->
+
+      <!-- RIGHT — Order summary -->
+      <div class="summary-card">
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-header-icon"><i class="fa-solid fa-bag-shopping"></i></div>
+            <div class="card-header-title">Order Summary</div>
+          </div>
+
+          <!-- Items -->
+          <div class="summary-items" id="summary-items">
+            <div class="summary-empty">
+              <i class="fa-solid fa-bag-shopping"></i>
+              <p>Your cart is empty.</p>
+            </div>
+          </div>
+
+          <!-- Totals -->
+          <div class="summary-totals">
+            <div class="total-row">
+              <span class="total-label">Subtotal</span>
+              <span class="total-val" id="subtotal-val">₹0</span>
+            </div>
+            <div class="total-row">
+              <span class="total-label">Shipping</span>
+              <span class="total-val" style="color:#80c080;">Free</span>
+            </div>
+            <div class="total-row">
+              <span class="total-label">Tax (Incl.)</span>
+              <span class="total-val" id="tax-val">₹0</span>
+            </div>
+            <div class="summary-divider"></div>
+            <div class="total-row grand">
+              <span class="total-label">Total</span>
+              <span class="total-val" id="grand-val">₹0</span>
+            </div>
+            <div class="summary-note">
+              <i class="fa-solid fa-leaf"></i>
+              <p>Carbon-neutral delivery. Packaged with recycled luxury materials.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end layout -->
+  </div><!-- end page-wrap -->
+
+  <!-- ══ SCRIPTS ══ -->
+  <script>
+    /* ── Firebase ── */
+    const firebaseConfig = {
+      apiKey: "AIzaSyDtwC9VQ1cT2-HgvdYjfgu573qUHxAPPQQ",
+  authDomain: "vpaurex-42eef.firebaseapp.com",
+  databaseURL: "https://vpaurex-42eef-default-rtdb.firebaseio.com",
+  projectId: "vpaurex-42eef",
+  storageBucket: "vpaurex-42eef.firebasestorage.app",
+  messagingSenderId: "575670373529",
+  appId: "1:575670373529:web:f86a21ed8f361d1c8cbc08",
+  measurementId: "G-VM3HR0MJBK"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.database();
+    const auth = firebase.auth();
+    const razorpay_key_secret = "W2S5a83r9nkOLJX20VzrUyER";
+    const razorpay_key_id = "rzp_test_SdQryyvtOCe9MU";
+
+    /* ── Loader ── */
+    window.addEventListener('load', () => {
+      setTimeout(() => document.getElementById('loader').classList.add('gone'), 1900);
+    });
+
+    /* ── Custom cursor ── */
+    const dot  = document.getElementById('curDot');
+    const ring = document.getElementById('curRing');
+    let mx=0, my=0, rx=0, ry=0;
+    document.addEventListener('mousemove', e => { mx=e.clientX; my=e.clientY; });
+    (function loop(){
+      rx += (mx-rx)*0.12; ry += (my-ry)*0.12;
+      dot.style.cssText  = `left:${mx}px;top:${my}px`;
+      ring.style.cssText = `left:${rx}px;top:${ry}px`;
+      requestAnimationFrame(loop);
+    })();
+    document.querySelectorAll('a,button,.method-option,.upi-confirm-btn').forEach(el => {
+      el.addEventListener('mouseenter', () => ring.classList.add('active'));
+      el.addEventListener('mouseleave', () => ring.classList.remove('active'));
+    });
+
+    /* ── State ── */
+    let selectedMethod = 'cod';
+
+    /* ── Method selection ── */
+    function selectMethod(m) {
+      selectedMethod = m;
+
+      // Deselect all
+      ['cod','upi','card'].forEach(id => {
+        document.getElementById('opt-' + id).classList.remove('selected');
+      });
+      document.getElementById('opt-' + m).classList.add('selected');
+
+      // Hide all panels
+      document.getElementById('cod-section').classList.remove('open');
+      document.getElementById('upi-section').classList.remove('open');
+      document.getElementById('card-section').classList.remove('open');
+
+      // Show selected
+      document.getElementById(m + '-section').classList.add('open');
+
+      // Show/hide main pay btn (UPI has its own confirm btn)
+      const wrap = document.getElementById('pay-btn-wrap');
+      wrap.style.display = (m === 'upi') ? 'none' : 'block';
+
+      // Update button label
+      const label = document.querySelector('#pay-btn .btn-label');
+      label.innerHTML = m === 'cod'
+        ? '<i class="fa-solid fa-lock" style="margin-right:10px;font-size:11px;"></i>Confirm & Place Order'
+        : '<i class="fa-solid fa-lock" style="margin-right:10px;font-size:11px;"></i>Pay Securely Now';
+    }
+
+    /* ── Card number formatting ── */
+    const cNum  = document.getElementById('c-num');
+    const cName = document.getElementById('c-name');
+    const cExp  = document.getElementById('c-exp');
+
+    cNum.addEventListener('input', () => {
+      let v = cNum.value.replace(/\D/g, '').slice(0, 16);
+      cNum.value = v.replace(/(.{4})/g, '$1 ').trim();
+      const display = v.padEnd(16, '•').match(/.{1,4}/g).join(' ');
+      document.getElementById('card-display').textContent = display;
+    });
+
+    cName.addEventListener('input', () => {
+      document.getElementById('card-name-display').textContent = cName.value.toUpperCase() || 'YOUR NAME';
+    });
+
+    cExp.addEventListener('input', () => {
+      let v = cExp.value.replace(/\D/g, '').slice(0, 4);
+      if (v.length > 2) v = v.slice(0,2) + '/' + v.slice(2);
+      cExp.value = v;
+      document.getElementById('card-exp-display').textContent = v || 'MM/YY';
+    });
+
+    /* ── Card validation ── */
+    function validateCard() {
+      let ok = true;
+      const num = cNum.value.replace(/\s/g, '');
+      const exp = cExp.value;
+      const cvv = document.getElementById('c-cvv').value;
+      const nam = cName.value.trim();
+
+      [cNum, cName, cExp, document.getElementById('c-cvv')].forEach(el => {
+        el.classList.remove('err');
+      });
+
+      if (num.length !== 16) { cNum.classList.add('err'); cNum.closest('.field').classList.add('shake'); ok = false; }
+      if (!nam) { cName.classList.add('err'); cName.closest('.field').classList.add('shake'); ok = false; }
+      if (!exp.match(/^\d{2}\/\d{2}$/)) { cExp.classList.add('err'); cExp.closest('.field').classList.add('shake'); ok = false; }
+      if (cvv.length !== 3) { document.getElementById('c-cvv').classList.add('err'); document.getElementById('c-cvv').closest('.field').classList.add('shake'); ok = false; }
+
+      setTimeout(() => document.querySelectorAll('.shake').forEach(el => el.classList.remove('shake')), 500);
+      return ok;
+    }
+
+    /* ── Handle payment ── */
+    function handlePayment() {
+      if (selectedMethod === 'card') {
+        if (!validateCard()) return;
+        processOrder('Paid via Card');
+      } else {
+        processOrder('Cash on Delivery');
+      }
+    }
+
+    /* ── Process order ── */
+    function processOrder(paymentStatus) {
+      const btn = document.getElementById('pay-btn');
+      const upiBtn = document.querySelector('.upi-confirm-btn');
+
+      // Loading state
+      if (btn) { btn.classList.add('loading'); btn.disabled = true; }
+      if (upiBtn) { upiBtn.disabled = true; upiBtn.querySelector('span').innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i>Processing…'; }
+
+      const cart         = JSON.parse(localStorage.getItem('carted_products')) || [];
+      const checkoutInfo = JSON.parse(localStorage.getItem('last_order')) || {};
+
+      if (!cart.length) {
+        resetButtons(btn, upiBtn);
+        showInlineError('Your cart is empty. Please add items before placing an order.');
+        return;
+      }
+
+      const user    = auth.currentUser;
+      const orderId = 'VPA-' + Math.floor(100000 + Math.random() * 900000);
+
+      const orderData = {
+        orderId,
+        name:          checkoutInfo.name    || 'Guest',
+        email:         checkoutInfo.email   || 'N/A',
+        phone:         checkoutInfo.phone   || 'N/A',
+        address:       checkoutInfo.address || 'N/A',
+        products:      cart,
+        totalAmount:   checkoutInfo.price   || calcTotal(cart),
+        paymentMethod: paymentStatus,
+        orderStatus:   'Pending',
+        timestamp:     Date.now(),
+      };
+
+      db.ref('orders/' + orderId).set(orderData)
+        .then(() => {
+          if (user) {
+            return db.ref('users/' + user.uid + '/orders/' + orderId).set(orderData);
+          }
+        })
+        .then(() => {
+          // Clear cart
+          localStorage.removeItem('carted_products');
+
+          // Show success overlay
+          document.getElementById('success-order-id').textContent = orderId;
+          document.getElementById('success-overlay').classList.add('show');
+
+          // Redirect after 3s
+          setTimeout(() => { window.location.href = 'index.html'; }, 3000);
+        })
+        .catch(err => {
+          resetButtons(btn, upiBtn);
+          showInlineError('Something went wrong: ' + err.message + '. Please try again.');
+        });
+    }
+
+    function resetButtons(btn, upiBtn) {
+      if (btn) { btn.classList.remove('loading'); btn.disabled = false; }
+      if (upiBtn) {
+        upiBtn.disabled = false;
+        upiBtn.querySelector('span').innerHTML = '<i class="fa-solid fa-check-circle" style="margin-right:8px;"></i>I Have Paid';
+      }
+    }
+
+    function showInlineError(msg) {
+      // Remove old error
+      document.querySelectorAll('.inline-error').forEach(el => el.remove());
+      const el = document.createElement('p');
+      el.className = 'inline-error';
+      el.style.cssText = 'font-family:Cormorant Garamond,serif;font-size:15px;font-style:italic;color:rgba(255,80,80,0.85);text-align:center;margin-top:14px;';
+      el.textContent = msg;
+      document.getElementById('pay-btn-wrap').appendChild(el);
+    }
+
+    /* ── Load & render cart summary ── */
+    function calcTotal(cart) {
+      return cart.reduce((s, item) => s + Number(item.price || 0), 0);
+    }
+
+    function renderSummary() {
+      const cart = JSON.parse(localStorage.getItem('carted_products')) || [];
+      const info = JSON.parse(localStorage.getItem('last_order')) || {};
+      const container = document.getElementById('summary-items');
+
+      if (!cart.length) return;
+
+      container.innerHTML = cart.map(item => `
+        <div class="summary-item">
+          <div class="summary-img">
+            ${item.image
+              ? `<img src="${item.image}" alt="${item.name}" onerror="this.style.display='none'">`
+              : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#555;"><i class="fa-solid fa-gem"></i></div>'
+            }
+          </div>
+          <div class="summary-info">
+            <div class="summary-name">${item.name || '—'}</div>
+            <div class="summary-cat">1 × item</div>
+          </div>
+          <div class="summary-price">₹${Number(item.price).toLocaleString('en-IN')}</div>
+        </div>
+      `).join('');
+
+      const sub   = info.price || calcTotal(cart);
+      const tax   = Math.round(sub * 0.05);
+      const grand = sub;
+
+      document.getElementById('subtotal-val').textContent = '₹' + Number(sub).toLocaleString('en-IN');
+      document.getElementById('tax-val').textContent      = '₹' + Number(tax).toLocaleString('en-IN');
+      document.getElementById('grand-val').textContent    = '₹' + Number(grand).toLocaleString('en-IN');
+    }
+
+    renderSummary();
+    selectMethod('cod'); // default state
+  </script>
+</body>
+</html>

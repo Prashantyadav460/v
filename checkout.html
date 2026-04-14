@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VP AUREX | Secure Checkout</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════
+       DESIGN TOKENS
+    ═══════════════════════════════════════ */
+    :root {
+      --gold:        #c9a84c;
+      --gold-bright: #f0c060;
+      --gold-dim:    #6b4e18;
+      --gold-glow:   rgba(201,168,76,.28);
+      --gold-glass:  rgba(201,168,76,.07);
+      --bg:          #020202;
+      --surface:     rgba(255,255,255,.03);
+      --surface2:    rgba(255,255,255,.055);
+      --border:      rgba(201,168,76,.15);
+      --border-hi:   rgba(201,168,76,.50);
+      --white:       #ffffff;
+      --grey:        #555;
+      --grey-l:      #888;
+      --grey-ll:     #aaa;
+      --ease:        cubic-bezier(.25,.46,.45,.94);
+      --ease-out:    cubic-bezier(.16,1,.3,1);
+      --ease-spring: cubic-bezier(.34,1.56,.64,1);
+    }
+
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    html { scroll-behavior:smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--white);
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    /* ── Grain texture ── */
+    body::after {
+      content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+      background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      opacity:.4;
+    }
+
+    /* ── Ambient orbs ── */
+    .bg-layer { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+    .orb {
+      position:absolute; border-radius:50%;
+      filter:blur(120px); will-change:transform;
+    }
+    .orb-1 {
+      width:650px; height:650px;
+      background:radial-gradient(circle,rgba(201,168,76,.05) 0%,transparent 70%);
+      top:-15%; left:-10%;
+      animation:orb-move 26s ease-in-out infinite alternate;
+    }
+    .orb-2 {
+      width:450px; height:450px;
+      background:radial-gradient(circle,rgba(201,168,76,.04) 0%,transparent 70%);
+      bottom:-8%; right:-8%;
+      animation:orb-move 32s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes orb-move {
+      from { transform:translate(0,0); }
+      to   { transform:translate(50px,-40px); }
+    }
+
+    /* ═══════════════════════════════════════
+       CURSOR
+    ═══════════════════════════════════════ */
+    .cur-dot {
+      position:fixed; width:5px; height:5px;
+      background:var(--gold-bright); border-radius:50%;
+      pointer-events:none; z-index:99999;
+      transform:translate(-50%,-50%);
+    }
+    .cur-ring {
+      position:fixed; width:28px; height:28px;
+      border:1px solid rgba(201,168,76,.4); border-radius:50%;
+      pointer-events:none; z-index:99998;
+      transform:translate(-50%,-50%);
+      transition:width .3s var(--ease-out),height .3s var(--ease-out),border-color .3s;
+    }
+    .cur-ring.hov { width:42px; height:42px; border-color:var(--gold); }
+
+    /* ═══════════════════════════════════════
+       PAGE LOADER
+    ═══════════════════════════════════════ */
+    #loader {
+      position:fixed; inset:0; z-index:99990;
+      background:var(--bg);
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:18px;
+      transition:opacity .7s var(--ease), visibility .7s;
+    }
+    #loader.gone { opacity:0; visibility:hidden; }
+    .l-mark {
+      font-family:'Orbitron',sans-serif;
+      font-size:18px; font-weight:900; letter-spacing:8px; color:var(--gold);
+      animation:lp 1.4s ease-in-out infinite alternate;
+    }
+    @keyframes lp { from{opacity:.3;letter-spacing:8px} to{opacity:1;letter-spacing:11px} }
+    .l-track { width:140px; height:1px; background:rgba(201,168,76,.12); }
+    .l-fill  { height:100%; background:linear-gradient(90deg,transparent,var(--gold),transparent); animation:lf 1.8s var(--ease-out) forwards; }
+    @keyframes lf { from{width:0} to{width:100%} }
+
+    /* ═══════════════════════════════════════
+       SUCCESS OVERLAY
+    ═══════════════════════════════════════ */
+    #success-overlay {
+      position:fixed; inset:0; z-index:9998;
+      background:rgba(0,0,0,.97);
+      display:none; flex-direction:column;
+      align-items:center; justify-content:center;
+      gap:24px; text-align:center; padding:40px;
+    }
+    #success-overlay.show { display:flex; }
+    .success-ring {
+      width:84px; height:84px;
+      border:1px solid var(--gold); border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:32px; color:var(--gold);
+      box-shadow:0 0 40px var(--gold-glow);
+      animation:sring .6s var(--ease-spring) both;
+    }
+    @keyframes sring { from{transform:scale(.5);opacity:0} to{transform:scale(1);opacity:1} }
+    .success-h {
+      font-family:'Orbitron',sans-serif;
+      font-size:18px; font-weight:900; letter-spacing:4px; color:var(--white);
+    }
+    .success-sub {
+      font-family:'Cormorant Garamond',serif;
+      font-size:17px; font-style:italic; color:var(--grey-l);
+      max-width:340px; line-height:1.6;
+    }
+    .success-id {
+      font-family:'Orbitron',sans-serif;
+      font-size:10px; letter-spacing:3px; color:var(--grey);
+    }
+    .success-id span { color:var(--gold); }
+
+    /* ═══════════════════════════════════════
+       TOAST
+    ═══════════════════════════════════════ */
+    #toast {
+      position:fixed; bottom:32px; right:32px; z-index:9999;
+      display:flex; align-items:center; gap:14px;
+      background:rgba(8,8,8,.96); border:1px solid var(--border-hi);
+      border-radius:6px; padding:13px 18px;
+      backdrop-filter:blur(20px);
+      box-shadow:0 8px 40px rgba(0,0,0,.7);
+      transform:translateY(70px); opacity:0;
+      transition:transform .5s var(--ease-spring),opacity .4s;
+      pointer-events:none; max-width:300px;
+    }
+    #toast.show { transform:translateY(0); opacity:1; }
+    #toast.err  { border-color:rgba(255,80,80,.5); }
+    .t-icon {
+      width:30px; height:30px; flex-shrink:0;
+      background:var(--gold-glass); border:1px solid var(--border);
+      border-radius:50%; display:flex; align-items:center; justify-content:center;
+      color:var(--gold); font-size:12px;
+    }
+    .t-title { font-family:'Orbitron',sans-serif; font-size:9px; letter-spacing:1.5px; color:var(--gold); margin-bottom:2px; }
+    .t-msg   { font-size:13px; font-style:italic; color:var(--grey-ll); }
+
+    /* ═══════════════════════════════════════
+       TOPNAV
+    ═══════════════════════════════════════ */
+    .topnav {
+      position:relative; z-index:100;
+      display:flex; align-items:center; justify-content:space-between;
+      padding:26px 5%;
+      background:rgba(0,0,0,.5);
+      backdrop-filter:blur(18px);
+      border-bottom:1px solid rgba(255,255,255,.04);
+    }
+    .back-link {
+      display:inline-flex; align-items:center; gap:9px;
+      font-family:'Orbitron',sans-serif; font-size:9px;
+      letter-spacing:2px; text-transform:uppercase;
+      color:var(--grey-ll); text-decoration:none;
+      border:1px solid var(--border); border-radius:2px; padding:9px 16px;
+      cursor:none;
+      transition:color .3s,border-color .3s,background .3s,transform .3s var(--ease-out);
+    }
+    .back-link:hover { color:var(--gold); border-color:var(--gold); background:var(--gold-glass); transform:translateX(-3px); }
+    .back-link i { transition:transform .3s var(--ease-out); }
+    .back-link:hover i { transform:translateX(-3px); }
+    .nav-brand {
+      font-family:'Orbitron',sans-serif;
+      font-size:15px; font-weight:900; letter-spacing:5px; color:var(--white);
+    }
+    .nav-brand span { color:var(--gold); }
+    .secure-badge {
+      display:flex; align-items:center; gap:7px;
+      font-family:'Orbitron',sans-serif; font-size:8px;
+      letter-spacing:2px; color:var(--grey);
+    }
+    .secure-badge i { color:var(--gold); font-size:12px; }
+
+    /* ═══════════════════════════════════════
+       PROGRESS STEPS
+    ═══════════════════════════════════════ */
+    .steps-bar {
+      position:relative; z-index:10;
+      display:flex; align-items:center; justify-content:center;
+      gap:0; padding:28px 5%;
+      opacity:0; transform:translateY(12px);
+      animation:reveal-up .9s .2s var(--ease-out) forwards;
+    }
+    @keyframes reveal-up { to { opacity:1; transform:translateY(0); } }
+
+    .step {
+      display:flex; align-items:center; gap:10px;
+      font-family:'Orbitron',sans-serif; font-size:8px;
+      letter-spacing:2px; color:var(--grey);
+      transition:color .3s;
+    }
+    .step.done  { color:var(--gold-dim); }
+    .step.active{ color:var(--gold); }
+
+    .step-num {
+      width:28px; height:28px;
+      border:1px solid var(--grey); border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:10px; flex-shrink:0;
+      transition:border-color .3s,background .3s,color .3s,box-shadow .3s;
+    }
+    .step.done   .step-num { border-color:var(--gold-dim); background:var(--gold-dim); color:#000; }
+    .step.active .step-num { border-color:var(--gold); background:var(--gold); color:#000; box-shadow:0 0 16px var(--gold-glow); }
+
+    .step-connector {
+      width:60px; height:1px; flex-shrink:0;
+      background:linear-gradient(90deg, var(--gold-dim), var(--grey));
+      margin:0 8px;
+    }
+
+    /* ═══════════════════════════════════════
+       PAGE TITLE
+    ═══════════════════════════════════════ */
+    .page-title-block {
+      position:relative; z-index:10;
+      text-align:center; padding:20px 5% 0;
+      opacity:0; transform:translateY(16px);
+      animation:reveal-up 1s .4s var(--ease-out) forwards;
+    }
+    .page-eyebrow {
+      font-family:'Orbitron',sans-serif;
+      font-size:8px; letter-spacing:5px; color:var(--gold);
+      text-transform:uppercase; margin-bottom:12px;
+    }
+    .page-h1 {
+      font-family:'Orbitron',sans-serif;
+      font-size:clamp(20px,4.5vw,42px);
+      font-weight:900; letter-spacing:5px; text-transform:uppercase;
+    }
+    .page-h1 span { color:var(--gold); }
+    .page-divider {
+      width:0; height:1px;
+      background:linear-gradient(90deg,transparent,var(--gold),transparent);
+      margin:18px auto;
+      animation:expand-line 1s .7s var(--ease-out) forwards;
+    }
+    @keyframes expand-line { to{width:100px} }
+
+    /* ═══════════════════════════════════════
+       TWO-COLUMN LAYOUT
+    ═══════════════════════════════════════ */
+    .checkout-layout {
+      position:relative; z-index:10;
+      display:grid;
+      grid-template-columns:1fr 380px;
+      gap:24px;
+      padding:0 5% 80px;
+      max-width:1200px; margin:0 auto;
+      opacity:0; transform:translateY(20px);
+      animation:reveal-up 1s .6s var(--ease-out) forwards;
+    }
+
+    /* ═══════════════════════════════════════
+       GLASS SECTION CARD
+    ═══════════════════════════════════════ */
+    .glass-section {
+      background:rgba(10,10,10,.75);
+      border:1px solid var(--border);
+      border-radius:12px;
+      backdrop-filter:blur(16px);
+      -webkit-backdrop-filter:blur(16px);
+      overflow:hidden;
+      margin-bottom:16px;
+      transition:border-color .35s;
+    }
+    .glass-section:hover { border-color:rgba(201,168,76,.25); }
+
+    .gs-header {
+      padding:18px 22px;
+      border-bottom:1px solid rgba(255,255,255,.05);
+      display:flex; align-items:center; gap:12px;
+    }
+    .gs-icon {
+      width:32px; height:32px;
+      background:var(--gold-glass); border:1px solid var(--border);
+      border-radius:50%; display:flex; align-items:center; justify-content:center;
+      color:var(--gold); font-size:12px; flex-shrink:0;
+    }
+    .gs-title {
+      font-family:'Orbitron',sans-serif;
+      font-size:10px; letter-spacing:2.5px; color:var(--white);
+    }
+    .gs-body { padding:22px; }
+
+    /* ═══════════════════════════════════════
+       FORM FIELD COMPONENTS
+    ═══════════════════════════════════════ */
+    .fld { margin-bottom:14px; position:relative; }
+    .fld:last-child { margin-bottom:0; }
+
+    .flbl {
+      display:block;
+      font-family:'Orbitron',sans-serif;
+      font-size:7px; letter-spacing:2px;
+      color:var(--grey-l); margin-bottom:7px; text-transform:uppercase;
+    }
+
+    .finp {
+      width:100%;
+      background:rgba(0,0,0,.5);
+      border:1px solid rgba(255,255,255,.07);
+      color:var(--white); padding:13px 16px;
+      border-radius:6px; outline:none;
+      font-family:'Cormorant Garamond',serif; font-size:16px;
+      transition:border-color .3s, box-shadow .3s, background .3s;
+      -webkit-appearance:none;
+    }
+    .finp::placeholder { color:rgba(255,255,255,.2); }
+    .finp:focus {
+      border-color:var(--gold);
+      box-shadow:0 0 0 1px rgba(201,168,76,.18), 0 0 14px rgba(201,168,76,.07);
+      background:rgba(201,168,76,.04);
+    }
+    .finp.err { border-color:rgba(255,80,80,.55); }
+    .finp.ok  { border-color:rgba(80,210,130,.4); }
+
+    /* Validation icon */
+    .fld-icon {
+      position:absolute; right:14px; top:50%;
+      transform:translateY(-50%); font-size:12px;
+      opacity:0; transition:opacity .3s;
+    }
+    .fld.valid   .fld-icon { opacity:1; color:#50d282; }
+    .fld.invalid .fld-icon { opacity:1; color:rgba(255,80,80,.85); }
+
+    .f-hint {
+      font-size:11px; color:rgba(255,80,80,.8);
+      font-style:italic; margin-top:5px; display:none;
+    }
+    .fld.invalid .f-hint { display:block; }
+
+    /* Field grid */
+    .fgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .fgrid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+
+    /* ═══════════════════════════════════════
+       SUBMIT BUTTON
+    ═══════════════════════════════════════ */
+    .submit-btn {
+      width:100%;
+      background:linear-gradient(135deg,#d4a843 0%,#c9a84c 45%,#b8902e 100%);
+      color:#000; border:none;
+      font-family:'Orbitron',sans-serif;
+      font-size:10px; font-weight:700;
+      letter-spacing:3px; text-transform:uppercase;
+      padding:17px; border-radius:8px; cursor:none;
+      display:flex; align-items:center; justify-content:center; gap:12px;
+      position:relative; overflow:hidden;
+      transition:transform .4s var(--ease-out),box-shadow .4s var(--ease-out),opacity .3s;
+      box-shadow:0 6px 28px rgba(201,168,76,.28),inset 0 1px 0 rgba(255,255,255,.18);
+    }
+    .submit-btn::before {
+      content:''; position:absolute; top:0; left:-100%; width:60%; height:100%;
+      background:linear-gradient(105deg,transparent,rgba(255,255,255,.22),transparent);
+      transform:skewX(-20deg); transition:left .6s var(--ease-out);
+    }
+    .submit-btn:hover::before { left:160%; }
+    .submit-btn:not(:disabled):hover {
+      transform:translateY(-3px);
+      box-shadow:0 14px 44px rgba(201,168,76,.45),inset 0 1px 0 rgba(255,255,255,.2);
+    }
+    .submit-btn:active { transform:translateY(0) scale(.98); }
+    .submit-btn:disabled { opacity:.55; cursor:not-allowed; transform:none; }
+    .submit-btn .spinner {
+      width:16px; height:16px;
+      border:2px solid rgba(0,0,0,.25);
+      border-top-color:#000; border-radius:50%;
+      animation:spin .7s linear infinite; display:none;
+    }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .submit-btn.loading .spinner { display:block; }
+    .submit-btn.loading .btn-label { display:none; }
+
+    /* ═══════════════════════════════════════
+       ORDER SUMMARY (right column)
+    ═══════════════════════════════════════ */
+    .summary-col { position:relative; }
+    .summary-sticky { position:sticky; top:28px; }
+
+    .sum-card {
+      background:rgba(10,10,10,.8);
+      border:1px solid var(--border); border-radius:12px;
+      backdrop-filter:blur(16px); overflow:hidden;
+    }
+    .sum-card::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:1px;
+      background:linear-gradient(90deg,transparent,var(--gold),transparent);
+    }
+    .sum-head {
+      padding:18px 22px 14px;
+      border-bottom:1px solid rgba(255,255,255,.05);
+    }
+    .sum-title {
+      font-family:'Orbitron',sans-serif;
+      font-size:10px; letter-spacing:3px; color:var(--gold);
+    }
+    .sum-count {
+      font-family:'Cormorant Garamond',serif;
+      font-size:14px; font-style:italic; color:var(--grey-l); margin-top:4px;
+    }
+
+    .sum-items { padding:16px 22px; }
+
+    .sum-item {
+      display:flex; align-items:center; gap:12px;
+      padding:10px 0;
+      border-bottom:1px solid rgba(255,255,255,.04);
+    }
+    .sum-item:last-child { border-bottom:none; }
+    .sum-item-img {
+      width:46px; height:46px; flex-shrink:0;
+      background:var(--surface2); border:1px solid var(--border);
+      border-radius:6px; overflow:hidden;
+    }
+    .sum-item-img img { width:100%; height:100%; object-fit:cover; }
+    .sum-item-info { flex:1; min-width:0; }
+    .sum-item-name {
+      font-family:'Orbitron',sans-serif; font-size:10px;
+      letter-spacing:1px; color:var(--white);
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .sum-item-qty {
+      font-family:'Cormorant Garamond',serif;
+      font-size:13px; font-style:italic; color:var(--grey-l); margin-top:2px;
+    }
+    .sum-item-price {
+      font-family:'Orbitron',sans-serif;
+      font-size:12px; color:var(--gold); flex-shrink:0;
+    }
+
+    .sum-totals { padding:14px 22px 20px; }
+    .sum-row {
+      display:flex; justify-content:space-between; align-items:center;
+      margin-bottom:10px;
+    }
+    .sum-lbl {
+      font-family:'Orbitron',sans-serif;
+      font-size:8px; letter-spacing:2px; color:var(--grey-l);
+    }
+    .sum-val {
+      font-family:'Orbitron',sans-serif;
+      font-size:12px; color:var(--grey-ll);
+    }
+    .sum-val.free { color:#50d282; }
+    .sum-div {
+      height:1px;
+      background:linear-gradient(90deg,transparent,var(--border),transparent);
+      margin:12px 0;
+    }
+    .sum-row.grand .sum-lbl { color:var(--gold); font-size:9px; }
+    .sum-row.grand .sum-val { color:var(--gold); font-size:18px; }
+
+    .sum-note {
+      display:flex; align-items:flex-start; gap:9px;
+      padding:12px 14px;
+      background:var(--gold-glass);
+      border:1px solid rgba(201,168,76,.12);
+      border-radius:6px; margin:14px 22px 20px;
+    }
+    .sum-note i { color:var(--gold); font-size:11px; flex-shrink:0; margin-top:2px; }
+    .sum-note p {
+      font-family:'Cormorant Garamond',serif;
+      font-size:13px; font-style:italic; color:var(--grey-l); line-height:1.4;
+    }
+
+    /* ═══════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════ */
+    @media(max-width:900px) {
+      .checkout-layout { grid-template-columns:1fr; }
+      .summary-sticky  { position:static; }
+      /* Show summary first on mobile */
+      .form-col  { order:2; }
+      .summary-col { order:1; }
+    }
+
+    @media(max-width:600px) {
+      .fgrid, .fgrid-3 { grid-template-columns:1fr; }
+      .topnav { padding:18px 5%; }
+      .nav-brand { font-size:13px; letter-spacing:3px; }
+      .secure-badge span { display:none; }
+      .steps-bar { gap:0; }
+      .step-connector { width:30px; }
+      .step span { display:none; }
+      #toast { right:12px; left:12px; bottom:20px; max-width:none; }
+      .checkout-layout { padding:0 4% 60px; }
+    }
+
+    @media(max-width:380px) {
+      .cur-dot,.cur-ring { display:none; }
+      body { cursor:auto; }
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+      *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.2s!important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cursor -->
+  <div class="cur-dot" id="curDot"></div>
+  <div class="cur-ring" id="curRing"></div>
+
+  <!-- Page Loader -->
+  <div id="loader">
+    <div class="l-mark">VP AUREX</div>
+    <div class="l-track"><div class="l-fill"></div></div>
+  </div>
+
+  <!-- Success Overlay -->
+  <div id="success-overlay">
+    <div class="success-ring"><i class="fa-solid fa-check"></i></div>
+    <div class="success-h">Order Confirmed</div>
+    <div class="success-sub">Your order has been placed successfully. Redirecting to payment…</div>
+    <div class="success-id">Order ID: <span id="success-oid">—</span></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast">
+    <div class="t-icon" id="tIcon"><i class="fa-solid fa-check"></i></div>
+    <div>
+      <div class="t-title" id="tTitle">Done</div>
+      <div class="t-msg"  id="tMsg">Action completed.</div>
+    </div>
+  </div>
+
+  <!-- Background -->
+  <div class="bg-layer"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+
+  <!-- Topnav -->
+  <nav class="topnav">
+    <a href="cart.html" class="back-link"><i class="fa-solid fa-arrow-left"></i> Cart</a>
+    <div class="nav-brand">VP <span>AUREX</span></div>
+    <div class="secure-badge"><i class="fa-solid fa-shield-halved"></i><span>256-bit Secure</span></div>
+  </nav>
+
+  <!-- Progress Steps -->
+  <div class="steps-bar">
+    <div class="step done"><div class="step-num"><i class="fa-solid fa-check" style="font-size:9px"></i></div><span>Cart</span></div>
+    <div class="step-connector"></div>
+    <div class="step active"><div class="step-num">2</div><span>Details</span></div>
+    <div class="step-connector"></div>
+    <div class="step"><div class="step-num">3</div><span>Payment</span></div>
+    <div class="step-connector"></div>
+    <div class="step"><div class="step-num">4</div><span>Confirm</span></div>
+  </div>
+
+  <!-- Page Title -->
+  <div class="page-title-block">
+    <p class="page-eyebrow">Step 2 of 4 · Delivery Details</p>
+    <h1 class="page-h1">Secure <span>Checkout</span></h1>
+    <div class="page-divider"></div>
+  </div>
+
+  <!-- Checkout Layout -->
+  <div class="checkout-layout">
+
+    <!-- LEFT — Form -->
+    <div class="form-col">
+
+      <!-- Contact Info -->
+      <div class="glass-section">
+        <div class="gs-header">
+          <div class="gs-icon"><i class="fa-regular fa-envelope"></i></div>
+          <div class="gs-title">Contact Information</div>
+        </div>
+        <div class="gs-body">
+          <div class="fgrid">
+            <div class="fld" id="f-email">
+              <label class="flbl" for="email">Email Address *</label>
+              <input class="finp" type="email" id="email" placeholder="you@example.com" autocomplete="email">
+              <div class="fld-icon"><i class="fa-solid fa-check"></i></div>
+              <div class="f-hint">Enter a valid email address.</div>
+            </div>
+            <div class="fld" id="f-phone">
+              <label class="flbl" for="phone">Phone Number *</label>
+              <input class="finp" type="tel" id="phone" placeholder="+91 XXXXX XXXXX" autocomplete="tel" maxlength="13">
+              <div class="fld-icon"><i class="fa-solid fa-check"></i></div>
+              <div class="f-hint">Enter a valid 10-digit number.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shipping Address -->
+      <div class="glass-section">
+        <div class="gs-header">
+          <div class="gs-icon"><i class="fa-solid fa-location-dot"></i></div>
+          <div class="gs-title">Shipping Address</div>
+        </div>
+        <div class="gs-body">
+          <div class="fgrid" style="margin-bottom:14px">
+            <div class="fld" id="f-fname">
+              <label class="flbl" for="fname">First Name *</label>
+              <input class="finp" type="text" id="fname" placeholder="First Name" autocomplete="given-name">
+              <div class="fld-icon"><i class="fa-solid fa-check"></i></div>
+              <div class="f-hint">Required.</div>
+            </div>
+            <div class="fld" id="f-lname">
+              <label class="flbl" for="lname">Last Name *</label>
+              <input class="finp" type="text" id="lname" placeholder="Last Name" autocomplete="family-name">
+              <div class="fld-icon"><i class="fa-solid fa-check"></i></div>
+              <div class="f-hint">Required.</div>
+            </div>
+          </div>
+          <div class="fld" id="f-address" style="margin-bottom:14px">
+            <label class="flbl" for="address">Street Address *</label>
+            <input class="finp" type="text" id="address" placeholder="House / Flat No., Street, Landmark" autocomplete="street-address">
+            <div class="fld-icon"><i class="fa-solid fa-check"></i></div>
+            <div class="f-hint">Required.</div>
+          </div>
+          <div class="fgrid-3">
+            <div class="fld" id="f-city">
+              <label class="flbl" for="city">City *</label>
+              <input class="finp" type="text" id="city" placeholder="City" autocomplete="address-level2">
+              <div class="fld-icon"><i class="fa-solid fa-check"></i></div>
+              <div class="f-hint">Required.</div>
+            </div>
+            <div class="fld" id="f-state">
+              <label class="flbl" for="state">State *</label>
+              <input class="finp" type="text" id="state" placeholder="State" autocomplete="address-level1">
+              <div class="fld-icon"><i class="fa-solid fa-check"></i></div>
+              <div class="f-hint">Required.</div>
+            </div>
+            <div class="fld" id="f-pin">
+              <label class="flbl" for="pincode">PIN Code *</label>
+              <input class="finp" type="tel" id="pincode" placeholder="6-digit PIN" maxlength="6" autocomplete="postal-code">
+              <div class="fld-icon"><i class="fa-solid fa-check"></i></div>
+              <div class="f-hint">Enter valid 6-digit PIN.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Order Note (optional) -->
+      <div class="glass-section">
+        <div class="gs-header">
+          <div class="gs-icon"><i class="fa-regular fa-note-sticky"></i></div>
+          <div class="gs-title">Order Note <span style="font-family:'Cormorant Garamond',serif;font-weight:300;font-size:12px;font-style:italic;color:var(--grey-l);letter-spacing:0"> (optional)</span></div>
+        </div>
+        <div class="gs-body">
+          <div class="fld">
+            <label class="flbl" for="note">Special Instructions</label>
+            <textarea class="finp" id="note" rows="3" placeholder="Gift wrapping, personalisation requests, delivery preferences…" style="resize:vertical;font-size:15px;line-height:1.5"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- CTA -->
+      <div style="margin-top:4px">
+        <button class="submit-btn" id="submitBtn" onclick="placeOrder()">
+          <div class="spinner"></div>
+          <span class="btn-label">
+            <i class="fa-solid fa-lock" style="margin-right:10px;font-size:11px"></i>
+            Continue to Payment
+          </span>
+        </button>
+        <div style="display:flex;align-items:center;justify-content:center;gap:18px;margin-top:16px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:6px;font-family:'Orbitron',sans-serif;font-size:7px;letter-spacing:1.5px;color:var(--grey)"><i class="fa-solid fa-shield-halved" style="color:var(--gold-dim)"></i>SSL Secure</div>
+          <div style="display:flex;align-items:center;gap:6px;font-family:'Orbitron',sans-serif;font-size:7px;letter-spacing:1.5px;color:var(--grey)"><i class="fa-solid fa-truck" style="color:var(--gold-dim)"></i>Free Shipping</div>
+          <div style="display:flex;align-items:center;gap:6px;font-family:'Orbitron',sans-serif;font-size:7px;letter-spacing:1.5px;color:var(--grey)"><i class="fa-solid fa-rotate-left" style="color:var(--gold-dim)"></i>Easy Returns</div>
+          <div style="display:flex;align-items:center;gap:6px;font-family:'Orbitron',sans-serif;font-size:7px;letter-spacing:1.5px;color:var(--grey)"><i class="fa-solid fa-headset" style="color:var(--gold-dim)"></i>24/7 Support</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT — Order Summary -->
+    <div class="summary-col">
+      <div class="summary-sticky">
+        <div class="sum-card" style="position:relative">
+          <div class="sum-head">
+            <div class="sum-title">Order Summary</div>
+            <div class="sum-count" id="sum-count">— items</div>
+          </div>
+          <div class="sum-items" id="sum-items"></div>
+          <div class="sum-totals">
+            <div class="sum-row"><span class="sum-lbl">Subtotal</span><span class="sum-val" id="sum-sub">₹0</span></div>
+            <div class="sum-row"><span class="sum-lbl">Shipping</span><span class="sum-val free">Free</span></div>
+            <div class="sum-row"><span class="sum-lbl">Tax (incl.)</span><span class="sum-val" id="sum-tax">₹0</span></div>
+            <div class="sum-div"></div>
+            <div class="sum-row grand"><span class="sum-lbl">Total</span><span class="sum-val" id="sum-total">₹0</span></div>
+          </div>
+          <div class="sum-note">
+            <i class="fa-solid fa-leaf"></i>
+            <p>Carbon-neutral delivery. Packaged with premium recycled materials.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Firebase -->
+  <script>
+    const firebaseConfig = {
+      apiKey:            "AIzaSyDtwC9VQ1cT2-HgvdYjfgu573qUHxAPPQQ",
+      authDomain:        "vpaurex-42eef.firebaseapp.com",
+      projectId:         "vpaurex-42eef",
+      databaseURL:       "https://vpaurex-42eef-default-rtdb.firebaseio.com/",
+      storageBucket:     "vpaurex-42eef.firebasestorage.app",
+      messagingSenderId: "575670373529",
+      appId:             "1:575670373529:web:f86a21ed8f361d1c8cbc08"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+  </script>
+
+  <script>
+    /* ── Loader ── */
+    window.addEventListener('load', () =>
+      setTimeout(() => document.getElementById('loader').classList.add('gone'), 1800)
+    );
+
+    /* ── Cursor ── */
+    const dot  = document.getElementById('curDot');
+    const ring = document.getElementById('curRing');
+    let mx=0,my=0,rx=0,ry=0;
+    document.addEventListener('mousemove', e => { mx=e.clientX; my=e.clientY; });
+    (function loop() {
+      rx+=(mx-rx)*.12; ry+=(my-ry)*.12;
+      dot.style.cssText  = `left:${mx}px;top:${my}px`;
+      ring.style.cssText = `left:${rx}px;top:${ry}px`;
+      requestAnimationFrame(loop);
+    })();
+    document.querySelectorAll('a,button,input,textarea').forEach(el => {
+      el.addEventListener('mouseenter', () => ring.classList.add('hov'));
+      el.addEventListener('mouseleave', () => ring.classList.remove('hov'));
+    });
+
+    /* ── Toast ── */
+    let toastTimer;
+    function showToast(title, msg, isErr=false) {
+      const t  = document.getElementById('toast');
+      const ic = document.getElementById('tIcon');
+      document.getElementById('tTitle').textContent = title;
+      document.getElementById('tMsg').textContent   = msg;
+      ic.innerHTML = `<i class="fa-solid ${isErr?'fa-xmark':'fa-check'}"></i>`;
+      ic.style.color = isErr ? 'rgba(255,80,80,.85)' : 'var(--gold)';
+      t.className = 'show' + (isErr ? ' err' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.className = ''; }, 3200);
+    }
+
+    /* ── XSS helper ── */
+    function esc(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    /* ── Cart & Summary ── */
+    const cart = JSON.parse(localStorage.getItem('carted_products')) || [];
+
+    function renderSummary() {
+      const itemsBox = document.getElementById('sum-items');
+      if (!cart.length) {
+        itemsBox.innerHTML = '<div style="text-align:center;padding:20px;font-style:italic;color:var(--grey-l)">Your cart is empty.</div>';
+        return;
+      }
+      const sub = cart.reduce((s,i)=>s+(parseFloat(i.price||0)*(i.qty||1)),0);
+      const tax = Math.round(sub * 0.05);
+      document.getElementById('sum-count').textContent  = `${cart.length} item${cart.length!==1?'s':''}`;
+      document.getElementById('sum-sub').textContent    = '₹'+sub.toLocaleString('en-IN');
+      document.getElementById('sum-tax').textContent    = '₹'+tax.toLocaleString('en-IN');
+      document.getElementById('sum-total').textContent  = '₹'+sub.toLocaleString('en-IN');
+
+      itemsBox.innerHTML = cart.map(item => `
+        <div class="sum-item">
+          <div class="sum-item-img">
+            ${item.image
+              ? `<img src="${esc(item.image)}" alt="${esc(item.name||'')}" onerror="this.style.display='none'">`
+              : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--gold-dim);font-size:14px"><i class="fa-solid fa-gem"></i></div>`
+            }
+          </div>
+          <div class="sum-item-info">
+            <div class="sum-item-name">${esc(item.name||'—')}</div>
+            <div class="sum-item-qty">Qty: ${item.qty||1}</div>
+          </div>
+          <div class="sum-item-price">₹${(parseFloat(item.price||0)*(item.qty||1)).toLocaleString('en-IN')}</div>
+        </div>`).join('');
+    }
+    renderSummary();
+
+    /* ── Live field validation ── */
+    const rules = {
+      email:   { test: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), hint: 'Enter a valid email address.' },
+      phone:   { test: v => /^\d{10}$/.test(v.replace(/\D/g,'')),  hint: 'Enter a valid 10-digit number.' },
+      fname:   { test: v => v.trim().length >= 2,                   hint: 'Required.' },
+      lname:   { test: v => v.trim().length >= 1,                   hint: 'Required.' },
+      address: { test: v => v.trim().length >= 10,                  hint: 'Please enter your full address.' },
+      city:    { test: v => v.trim().length >= 2,                   hint: 'Required.' },
+      state:   { test: v => v.trim().length >= 2,                   hint: 'Required.' },
+      pincode: { test: v => /^\d{6}$/.test(v.trim()),               hint: 'Enter valid 6-digit PIN.' },
+    };
+
+    Object.keys(rules).forEach(id => {
+      const input = document.getElementById(id);
+      const wrap  = document.getElementById('f-' + id);
+      if (!input || !wrap) return;
+      input.addEventListener('blur', () => validate(id));
+      input.addEventListener('input', () => {
+        if (wrap.classList.contains('invalid')) validate(id);
+      });
+    });
+
+    function validate(id) {
+      const input = document.getElementById(id);
+      const wrap  = document.getElementById('f-' + id);
+      if (!input || !wrap || !rules[id]) return true;
+      const ok = rules[id].test(input.value);
+      wrap.classList.toggle('valid', ok);
+      wrap.classList.toggle('invalid', !ok);
+      input.classList.toggle('ok', ok);
+      input.classList.toggle('err', !ok);
+      return ok;
+    }
+
+    function validateAll() {
+      return Object.keys(rules).every(id => validate(id));
+    }
+
+    /* ── Place Order ── */
+    async function placeOrder() {
+      if (!validateAll()) {
+        showToast('Incomplete Form', 'Please fill all required fields correctly.', true);
+        // Scroll to first error
+        const firstErr = document.querySelector('.fld.invalid .finp');
+        if (firstErr) firstErr.scrollIntoView({ behavior:'smooth', block:'center' });
+        return;
+      }
+      if (!cart.length) { showToast('Empty Cart', 'Add items before placing an order.', true); return; }
+
+      const btn = document.getElementById('submitBtn');
+      btn.classList.add('loading'); btn.disabled = true;
+
+      const phone = document.getElementById('phone').value.replace(/\D/g,'');
+      const fullAddress = `${document.getElementById('address').value.trim()}, ${document.getElementById('city').value.trim()}, ${document.getElementById('state').value.trim()} — ${document.getElementById('pincode').value.trim()}`;
+      const fullName    = `${document.getElementById('fname').value.trim()} ${document.getElementById('lname').value.trim()}`;
+      const sub         = cart.reduce((s,i)=>s+(parseFloat(i.price||0)*(i.qty||1)),0);
+
+      const orderData = {
+        name:          fullName,
+        email:         document.getElementById('email').value.trim(),
+        phone:         phone,
+        address:       fullAddress,
+        note:          document.getElementById('note').value.trim(),
+        products:      cart,
+        productName:   cart.map(i=>i.name).join(', '),
+        totalAmount:   sub,
+        price:         sub,
+        orderStatus:   'Pending',
+        paymentStatus: 'Unpaid',
+        timestamp:     Date.now(),
+      };
+
+      try {
+        const ref = db.ref('orders').push();
+        const orderId = 'VPA-' + Math.floor(100000 + Math.random() * 900000);
+        orderData.orderId = orderId;
+
+        await ref.set(orderData);
+
+        // Cache for payment page
+        localStorage.setItem('last_order', JSON.stringify(orderData));
+
+        // Show success overlay
+        document.getElementById('success-oid').textContent = orderId;
+        document.getElementById('success-overlay').classList.add('show');
+
+        setTimeout(() => { window.location.href = 'payment.html'; }, 2800);
+
+      } catch (err) {
+        showToast('Error', 'Failed to place order. Please try again.', true);
+        btn.classList.remove('loading'); btn.disabled = false;
+      }
+    }
+
+    /* ── Enter key submits ── */
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') placeOrder();
+    });
+  </script>
+</body>
+</html>

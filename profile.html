@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VP AUREX | My Profile</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    :root {
+      --gold:#c9a84c;--gold-bright:#f0c060;--gold-dim:#6b4e18;
+      --gold-glow:rgba(201,168,76,.28);--gold-glass:rgba(201,168,76,.07);
+      --bg:#020202;--surface:rgba(255,255,255,.03);--surface2:rgba(255,255,255,.055);
+      --border:rgba(201,168,76,.16);--border-hi:rgba(201,168,76,.50);
+      --white:#fff;--grey:#555;--grey-l:#888;--grey-ll:#aaa;
+      --ease:cubic-bezier(.25,.46,.45,.94);--ease-out:cubic-bezier(.16,1,.3,1);
+      --ease-sp:cubic-bezier(.34,1.56,.64,1);--sw:280px;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{scroll-behavior:smooth}
+    body{background:var(--bg);color:var(--white);font-family:'Cormorant Garamond',Georgia,serif;min-height:100vh;overflow-x:hidden;cursor:none}
+
+    /* BG */
+    .bg-wrap{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+    .bg-orb{position:absolute;border-radius:50%;filter:blur(130px);will-change:transform}
+    .orb-a{width:700px;height:700px;background:radial-gradient(circle,rgba(201,168,76,.055) 0%,transparent 70%);top:-15%;left:-15%;animation:orb 26s ease-in-out infinite alternate}
+    .orb-b{width:500px;height:500px;background:radial-gradient(circle,rgba(201,168,76,.04) 0%,transparent 70%);bottom:-10%;right:-10%;animation:orb 32s ease-in-out infinite alternate-reverse}
+    @keyframes orb{from{transform:translate(0,0)}to{transform:translate(60px,-40px)}}
+    .bg-grain{position:fixed;inset:0;z-index:1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");opacity:.4}
+
+    /* CURSOR */
+    .cur-dot{position:fixed;width:5px;height:5px;background:var(--gold-bright);border-radius:50%;pointer-events:none;z-index:99999;transform:translate(-50%,-50%)}
+    .cur-ring{position:fixed;width:26px;height:26px;border:1px solid rgba(201,168,76,.4);border-radius:50%;pointer-events:none;z-index:99998;transform:translate(-50%,-50%);transition:width .3s var(--ease-out),height .3s var(--ease-out),border-color .3s}
+    .cur-ring.hov{width:40px;height:40px;border-color:var(--gold)}
+
+    /* LOADER */
+    #loader{position:fixed;inset:0;z-index:99990;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .7s var(--ease),visibility .7s}
+    #loader.gone{opacity:0;visibility:hidden}
+    .l-mark{font-family:'Orbitron',sans-serif;font-size:18px;font-weight:900;letter-spacing:8px;color:var(--gold);animation:lp 1.4s ease-in-out infinite alternate}
+    @keyframes lp{from{opacity:.3;letter-spacing:8px}to{opacity:1;letter-spacing:11px}}
+    .l-track{width:140px;height:1px;background:rgba(201,168,76,.12)}
+    .l-fill{height:100%;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:lf 1.8s var(--ease-out) forwards}
+    @keyframes lf{from{width:0}to{width:100%}}
+
+    /* TOAST */
+    #toast{position:fixed;bottom:32px;right:32px;z-index:9999;display:flex;align-items:center;gap:14px;background:rgba(8,8,8,.95);border:1px solid var(--border-hi);border-radius:6px;padding:14px 18px;backdrop-filter:blur(20px);box-shadow:0 8px 40px rgba(0,0,0,.7);transform:translateY(70px);opacity:0;transition:transform .5s var(--ease-sp),opacity .4s;pointer-events:none;max-width:300px}
+    #toast.show{transform:translateY(0);opacity:1;pointer-events:all}
+    #toast.err{border-color:rgba(255,80,80,.5)}
+    .t-icon{width:32px;height:32px;flex-shrink:0;background:var(--gold-glass);border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:13px}
+    .t-icon.e{color:rgba(255,80,80,.85)}
+    .t-title{font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:1.5px;color:var(--gold);margin-bottom:2px}
+    .t-msg{font-family:'Cormorant Garamond',serif;font-size:14px;font-style:italic;color:var(--grey-ll)}
+
+    /* GATE */
+    #gate{position:fixed;inset:0;z-index:8000;background:rgba(0,0,0,.88);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center}
+    #gate.open{display:flex}
+    .gate-card{background:rgba(12,12,12,.95);border:1px solid var(--border-hi);border-radius:14px;padding:40px 36px;text-align:center;max-width:360px;width:90%;animation:gp .5s var(--ease-sp) both}
+    @keyframes gp{from{transform:scale(.85) translateY(20px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+    .gate-icon{width:68px;height:68px;border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:26px;color:var(--gold);box-shadow:0 0 30px var(--gold-glow)}
+    .gate-title{font-family:'Orbitron',sans-serif;font-size:14px;letter-spacing:3px;margin-bottom:12px}
+    .gate-sub{font-family:'Cormorant Garamond',serif;font-size:16px;font-style:italic;color:var(--grey-l);margin-bottom:24px}
+    .gate-btn{display:block;width:100%;background:linear-gradient(135deg,#d4a843,#c9a84c,#b8902e);color:#000;border:none;font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;padding:14px;border-radius:6px;cursor:none;margin-bottom:14px;transition:transform .3s var(--ease-out),box-shadow .3s;text-decoration:none;text-align:center}
+    .gate-btn:hover{transform:translateY(-3px);box-shadow:0 10px 28px var(--gold-glow)}
+    .gate-cancel{font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:2px;color:var(--grey);cursor:none;transition:color .3s}
+    .gate-cancel:hover{color:var(--grey-ll)}
+
+    /* TOPNAV */
+    .topnav{position:fixed;top:0;width:100%;height:64px;background:rgba(0,0,0,.75);backdrop-filter:blur(22px);border-bottom:1px solid var(--border);z-index:7000;display:flex;align-items:center;padding:0 28px}
+    .topnav-back{display:inline-flex;align-items:center;gap:8px;font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:2px;color:var(--grey-ll);text-decoration:none;border:1px solid var(--border);border-radius:2px;padding:8px 16px;transition:color .3s,border-color .3s,background .3s,transform .3s var(--ease-out);cursor:none}
+    .topnav-back:hover{color:var(--gold);border-color:var(--gold);background:var(--gold-glass);transform:translateX(-3px)}
+    .topnav-back i{transition:transform .3s var(--ease-out)}
+    .topnav-back:hover i{transform:translateX(-3px)}
+    .topnav-brand{flex:1;text-align:center;font-family:'Orbitron',sans-serif;font-size:16px;font-weight:900;letter-spacing:5px;color:var(--white)}
+    .topnav-brand span{color:var(--gold)}
+    .topnav-right{width:120px;display:flex;justify-content:flex-end}
+
+    /* LAYOUT */
+    .shell{position:relative;z-index:10;display:flex;padding-top:64px;min-height:100vh}
+
+    /* SIDEBAR */
+    .sidebar{width:var(--sw);flex-shrink:0;padding:32px 20px 60px;border-right:1px solid rgba(255,255,255,.05);position:sticky;top:64px;height:calc(100vh - 64px);overflow-y:auto;display:flex;flex-direction:column}
+    .sidebar::-webkit-scrollbar{width:3px}
+    .sidebar::-webkit-scrollbar-thumb{background:var(--border)}
+
+    .uid-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px 16px;display:flex;align-items:center;gap:14px;margin-bottom:28px;transition:border-color .3s}
+    .uid-card:hover{border-color:rgba(201,168,76,.3)}
+    .av-wrap{position:relative;flex-shrink:0}
+    .av{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--gold);object-fit:cover;box-shadow:0 0 18px var(--gold-glow);background:var(--surface2)}
+    .av-dot{position:absolute;bottom:2px;right:2px;width:10px;height:10px;background:#5cd08a;border-radius:50%;border:1.5px solid var(--bg)}
+    .uid-greet{font-family:'Orbitron',sans-serif;font-size:7px;letter-spacing:2px;color:var(--grey-l);margin-bottom:4px}
+    .uid-name{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .uid-email{font-family:'Cormorant Garamond',serif;font-size:12px;font-style:italic;color:var(--grey);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+    .stats-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:28px}
+    .stat-box{background:var(--gold-glass);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;transition:border-color .3s,background .3s}
+    .stat-box:hover{border-color:var(--gold);background:rgba(201,168,76,.12)}
+    .stat-v{font-family:'Orbitron',sans-serif;font-size:18px;font-weight:700;color:var(--gold);display:block}
+    .stat-l{font-family:'Cormorant Garamond',serif;font-size:12px;font-style:italic;color:var(--grey-l)}
+
+    .nsec{font-family:'Orbitron',sans-serif;font-size:7px;letter-spacing:2.5px;color:var(--grey);padding:0 8px;margin-bottom:8px}
+
+    .nav-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:6px;cursor:none;margin-bottom:3px;font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--grey-ll);border:1px solid transparent;position:relative;overflow:hidden;transition:color .3s,background .3s,border-color .3s,transform .3s var(--ease-out)}
+    .nav-item::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--gold-glass),transparent);opacity:0;transition:opacity .3s}
+    .nav-item:hover{color:var(--gold);transform:translateX(4px)}
+    .nav-item:hover::before{opacity:1}
+    .nav-item.active{color:#000;background:linear-gradient(135deg,#d4a843,#c9a84c);border-color:var(--gold);box-shadow:0 4px 20px rgba(201,168,76,.22);transform:translateX(0)}
+    .nav-item.active::before{display:none}
+    .ni{width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:4px;background:rgba(255,255,255,.04);font-size:11px;transition:background .3s}
+    .nav-item.active .ni{background:rgba(0,0,0,.12)}
+    .nbadge{margin-left:auto;background:var(--gold);color:#000;font-size:7px;font-weight:700;font-family:'Orbitron',sans-serif;padding:2px 6px;border-radius:10px;display:none}
+    .ndiv{height:1px;background:rgba(255,255,255,.05);margin:14px 0}
+    .nav-item.danger{color:rgba(255,100,100,.7)}
+    .nav-item.danger:hover{color:rgba(255,100,100,1);background:rgba(255,80,80,.08);border-color:rgba(255,80,80,.2)}
+
+    /* MOBILE FAB */
+    .mob-fab{display:none;position:fixed;bottom:28px;right:28px;z-index:7500;width:52px;height:52px;background:linear-gradient(135deg,#d4a843,#c9a84c);border-radius:50%;border:none;color:#000;font-size:18px;cursor:none;box-shadow:0 6px 24px rgba(201,168,76,.4);transition:transform .3s var(--ease-sp);align-items:center;justify-content:center}
+    .mob-fab:hover{transform:scale(1.1)}
+
+    /* CONTENT */
+    .content{flex:1;min-width:0;padding:36px 40px 80px}
+
+    .pane{display:none;animation:pi .5s var(--ease-out) both}
+    .pane.active{display:block}
+    @keyframes pi{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+    .ph{margin-bottom:32px}
+    .pt{font-family:'Orbitron',sans-serif;font-size:clamp(18px,3vw,28px);font-weight:900;letter-spacing:4px;color:var(--white)}
+    .pt span{color:var(--gold)}
+    .ps{font-family:'Cormorant Garamond',serif;font-size:17px;font-style:italic;color:var(--grey-l);margin-top:6px}
+    .pdiv{width:0;height:1px;background:linear-gradient(90deg,var(--gold),transparent);margin-top:16px;animation:el .8s .3s var(--ease-out) forwards}
+    @keyframes el{to{width:80px}}
+
+    /* GLASS CARD */
+    .gc{background:rgba(10,10,10,.7);border:1px solid var(--border);border-radius:10px;backdrop-filter:blur(14px);overflow:hidden}
+    .gc-h{padding:18px 22px;border-bottom:1px solid rgba(255,255,255,.05);display:flex;align-items:center;justify-content:space-between}
+    .gc-t{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;color:var(--white);display:flex;align-items:center;gap:10px}
+    .gc-t i{color:var(--gold)}
+    .gc-b{padding:22px}
+
+    /* ORDER CARD */
+    .oc{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:10px;overflow:hidden;margin-bottom:14px;transition:border-color .35s,box-shadow .35s,transform .3s var(--ease-out)}
+    .oc:hover{border-color:rgba(201,168,76,.3);transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+    .oc-top{padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,.04)}
+    .oc-id{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:2px;color:var(--gold)}
+    .oc-date{font-family:'Cormorant Garamond',serif;font-size:14px;font-style:italic;color:var(--grey-l)}
+    .os{font-family:'Orbitron',sans-serif;font-size:8px;letter-spacing:1.5px;padding:4px 10px;border-radius:20px}
+    .os-p{background:rgba(255,179,0,.12);color:#ffb300;border:1px solid rgba(255,179,0,.25)}
+    .os-s{background:rgba(80,160,255,.12);color:#50a0ff;border:1px solid rgba(80,160,255,.25)}
+    .os-d{background:rgba(80,210,130,.12);color:#50d282;border:1px solid rgba(80,210,130,.25)}
+    .os-c{background:rgba(255,80,80,.12);color:#ff6060;border:1px solid rgba(255,80,80,.25)}
+    .oc-b{padding:16px 20px}
+    .oc-prods{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+    .oc-chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:6px;padding:8px 12px}
+    .oc-img{width:38px;height:38px;border-radius:4px;object-fit:cover;border:1px solid var(--border);background:var(--surface2)}
+    .oc-pname{font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:1px;color:var(--white)}
+    .oc-pp{font-family:'Cormorant Garamond',serif;font-size:13px;color:var(--gold)}
+    .oc-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+    .oc-total{font-family:'Orbitron',sans-serif;font-size:13px;color:var(--gold)}
+    .oc-total small{font-size:9px;letter-spacing:1.5px;color:var(--grey-l);margin-right:6px}
+    .oc-acts{display:flex;gap:8px}
+
+    /* BUTTONS */
+    .btn{font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:10px 18px;border-radius:5px;border:none;cursor:none;display:inline-flex;align-items:center;gap:7px;position:relative;overflow:hidden;transition:transform .3s var(--ease-out),box-shadow .3s,background .3s,color .3s}
+    .btn::before{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.18),transparent);transform:skewX(-20deg);transition:left .55s var(--ease-out)}
+    .btn:hover::before{left:160%}
+    .btn-g{background:linear-gradient(135deg,#d4a843,#c9a84c,#b8902e);color:#000;box-shadow:0 4px 18px rgba(201,168,76,.2),inset 0 1px 0 rgba(255,255,255,.15)}
+    .btn-g:hover{transform:translateY(-3px);box-shadow:0 10px 32px rgba(201,168,76,.4)}
+    .btn-g:active{transform:translateY(0) scale(.97)}
+    .btn-gh{background:transparent;color:var(--gold);border:1px solid var(--border)}
+    .btn-gh:hover{border-color:var(--gold);background:var(--gold-glass);transform:translateY(-2px)}
+    .btn-d{background:transparent;color:rgba(255,80,80,.8);border:1px solid rgba(255,80,80,.2)}
+    .btn-d:hover{background:rgba(255,80,80,.08);border-color:rgba(255,80,80,.4);color:#ff6060}
+    .btn-sm{font-size:8px;padding:8px 14px}
+
+    /* EMPTY STATE */
+    .es{text-align:center;padding:60px 20px}
+    .es-i{font-size:42px;color:var(--gold-dim);margin-bottom:18px;animation:ep 2.5s ease-in-out infinite alternate}
+    @keyframes ep{from{opacity:.35;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+    .es h3{font-family:'Orbitron',sans-serif;font-size:12px;letter-spacing:2.5px;color:var(--gold);margin-bottom:10px}
+    .es p{font-family:'Cormorant Garamond',serif;font-size:16px;font-style:italic;color:var(--grey-l)}
+
+    /* FORM */
+    .fld{margin-bottom:16px}
+    .flbl{display:block;font-family:'Orbitron',sans-serif;font-size:8px;letter-spacing:2px;color:var(--grey-l);margin-bottom:8px}
+    .finp{width:100%;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.08);color:var(--white);padding:13px 16px;border-radius:6px;outline:none;font-family:'Cormorant Garamond',serif;font-size:16px;transition:border-color .3s,box-shadow .3s,background .3s;-webkit-appearance:none}
+    .finp::placeholder{color:rgba(255,255,255,.2)}
+    .finp:focus{border-color:var(--gold);box-shadow:0 0 0 1px rgba(201,168,76,.18),0 0 14px rgba(201,168,76,.07);background:rgba(201,168,76,.04)}
+    .finp:disabled{opacity:.5;cursor:not-allowed}
+    .frow{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+    /* AVATAR EDITOR */
+    .av-edit{display:flex;align-items:center;gap:24px;padding:22px;margin-bottom:24px;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:10px}
+    .av-lg{width:90px;height:90px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;box-shadow:0 0 24px var(--gold-glow)}
+    .av-act h3{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:2px;margin-bottom:6px}
+    .av-act p{font-family:'Cormorant Garamond',serif;font-size:14px;font-style:italic;color:var(--grey-l);margin-bottom:14px}
+
+    /* ADDRESSES */
+    .addr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px}
+    .addr-card{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:18px;position:relative;transition:border-color .3s,transform .3s var(--ease-out)}
+    .addr-card:hover{border-color:var(--border);transform:translateY(-2px)}
+    .addr-ic{width:32px;height:32px;background:var(--gold-glass);border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:12px;margin-bottom:12px}
+    .addr-txt{font-family:'Cormorant Garamond',serif;font-size:16px;color:var(--grey-ll);line-height:1.5}
+    .addr-del{position:absolute;top:14px;right:14px;background:none;border:none;color:var(--grey);cursor:none;font-size:12px;transition:color .3s}
+    .addr-del:hover{color:rgba(255,80,80,.8)}
+
+    /* TRACKING */
+    .tr-res{margin-top:24px;display:none}
+    .tr-res.show{display:block;animation:pi .5s var(--ease-out) both}
+    .tr-steps{display:flex;flex-direction:column;gap:0;position:relative;margin-top:20px}
+    .tr-steps::before{content:'';position:absolute;left:15px;top:0;bottom:0;width:1px;background:linear-gradient(to bottom,var(--gold),transparent)}
+    .tr-step{display:flex;align-items:flex-start;gap:16px;padding:14px 0}
+    .tr-dot{width:30px;height:30px;flex-shrink:0;border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--grey);background:var(--bg);z-index:1;transition:border-color .3s,color .3s,box-shadow .3s}
+    .tr-step.done .tr-dot{border-color:var(--gold);color:var(--gold);box-shadow:0 0 14px var(--gold-glow)}
+    .tr-lbl{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:1.5px;color:var(--grey-l)}
+    .tr-step.done .tr-lbl{color:var(--white)}
+    .tr-time{font-family:'Cormorant Garamond',serif;font-size:13px;font-style:italic;color:var(--grey);margin-top:2px}
+
+    /* RESPONSIVE */
+    @media(max-width:900px){
+      .sidebar{position:fixed;top:64px;left:0;width:min(var(--sw),80vw);height:calc(100vh - 64px);z-index:6000;background:rgba(5,5,5,.97);backdrop-filter:blur(24px);transform:translateX(-110%);transition:transform .4s var(--ease-out);border-right:1px solid var(--border)}
+      .sidebar.open{transform:translateX(0)}
+      .mob-fab{display:flex}
+      .content{padding:24px 20px 80px}
+    }
+    @media(max-width:560px){
+      .topnav-brand{font-size:13px;letter-spacing:3px}
+      .av-edit{flex-direction:column;text-align:center}
+      .frow{grid-template-columns:1fr}
+      .oc-foot{flex-direction:column;align-items:flex-start}
+      #toast{right:12px;left:12px;bottom:20px;max-width:none}
+    }
+    @media(max-width:380px){
+      .cur-dot,.cur-ring{display:none}
+      body{cursor:auto}
+      .stats-row{grid-template-columns:1fr}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.2s!important}}
+  </style>
+</head>
+<body>
+  <div class="cur-dot" id="curDot"></div>
+  <div class="cur-ring" id="curRing"></div>
+
+  <div id="loader"><div class="l-mark">VP AUREX</div><div class="l-track"><div class="l-fill"></div></div></div>
+
+  <div id="toast">
+    <div class="t-icon" id="tIcon"><i class="fa-solid fa-check"></i></div>
+    <div><div class="t-title" id="tTitle">Done</div><div class="t-msg" id="tMsg">Action completed.</div></div>
+  </div>
+
+  <div id="gate">
+    <div class="gate-card">
+      <div class="gate-icon"><i class="fa-regular fa-user"></i></div>
+      <div class="gate-title">Login Required</div>
+      <div class="gate-sub">Sign in to access this section.</div>
+      <a href="login-signup.html" class="gate-btn">Sign In / Register</a>
+      <div class="gate-cancel" onclick="closeGate()">Maybe Later</div>
+    </div>
+  </div>
+
+  <div class="bg-wrap"><div class="bg-orb orb-a"></div><div class="bg-orb orb-b"></div></div>
+  <div class="bg-grain"></div>
+
+  <nav class="topnav">
+    <a href="index.html" class="topnav-back"><i class="fa-solid fa-arrow-left"></i> Home</a>
+    <div class="topnav-brand">VP <span>AUREX</span></div>
+    <div class="topnav-right"></div>
+  </nav>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="uid-card">
+        <div class="av-wrap">
+          <img class="av" id="sideAv" src="https://ui-avatars.com/api/?name=Guest&background=1a1a1a&color=c9a84c&size=100" alt="User">
+          <div class="av-dot"></div>
+        </div>
+        <div style="min-width:0">
+          <div class="uid-greet">Welcome back,</div>
+          <div class="uid-name" id="sideName">Guest User</div>
+          <div class="uid-email" id="sideEmail">Not signed in</div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box"><span class="stat-v" id="statOrd">—</span><span class="stat-l">Orders</span></div>
+        <div class="stat-box"><span class="stat-v" id="statWsh">—</span><span class="stat-l">Wishlist</span></div>
+      </div>
+
+      <div class="nsec">Account</div>
+      <div class="nav-item active" id="n-orders" onclick="goTo('orders',this,true)"><div class="ni"><i class="fa-solid fa-bag-shopping"></i></div>My Orders<span class="nbadge" id="oBadge">0</span></div>
+      <div class="nav-item" id="n-wishlist" onclick="goTo('wishlist',this,true)"><div class="ni"><i class="fa-regular fa-heart"></i></div>Wishlist</div>
+      <div class="nav-item" id="n-addresses" onclick="goTo('addresses',this,true)"><div class="ni"><i class="fa-solid fa-location-dot"></i></div>Addresses</div>
+      <div class="nav-item" id="n-history" onclick="goTo('history',this,true)"><div class="ni"><i class="fa-solid fa-clock-rotate-left"></i></div>Order History</div>
+      <div class="ndiv"></div>
+      <div class="nsec">Tools</div>
+      <div class="nav-item" id="n-track" onclick="goTo('track',this,false)"><div class="ni"><i class="fa-solid fa-truck"></i></div>Track Shipment</div>
+      <div class="nav-item" id="n-settings" onclick="goTo('settings',this,true)"><div class="ni"><i class="fa-solid fa-gear"></i></div>Settings</div>
+      <div class="ndiv"></div>
+      <div class="nav-item danger" id="logoutBtn" onclick="doLogout()" style="display:none"><div class="ni"><i class="fa-solid fa-right-from-bracket"></i></div>Sign Out</div>
+      <div class="nav-item" id="loginBtn" onclick="window.location.href='login-signup.html'" style="color:var(--gold)"><div class="ni"><i class="fa-solid fa-right-to-bracket"></i></div>Sign In</div>
+    </aside>
+
+    <main class="content" id="contentArea">
+
+      <!-- ORDERS -->
+      <div class="pane active" id="pane-orders">
+        <div class="ph"><div class="pt">My <span>Orders</span></div><div class="ps">Track and manage your active orders.</div><div class="pdiv"></div></div>
+        <div id="orders-list"><div class="es"><div class="es-i"><i class="fa-solid fa-bag-shopping"></i></div><h3>Sign In to View</h3><p>Your orders will appear here.</p></div></div>
+      </div>
+
+      <!-- WISHLIST -->
+      <div class="pane" id="pane-wishlist">
+        <div class="ph"><div class="pt">My <span>Wishlist</span></div><div class="ps">Items saved for later.</div><div class="pdiv"></div></div>
+        <div id="wish-list"><div class="es"><div class="es-i"><i class="fa-regular fa-heart"></i></div><h3>Wishlist Empty</h3><p>Save items you love here.</p></div></div>
+      </div>
+
+      <!-- ADDRESSES -->
+      <div class="pane" id="pane-addresses">
+        <div class="ph"><div class="pt">Saved <span>Addresses</span></div><div class="ps">Manage your delivery addresses.</div><div class="pdiv"></div></div>
+        <div class="gc"><div class="gc-h"><div class="gc-t"><i class="fa-solid fa-plus"></i>Add New Address</div></div>
+          <div class="gc-b">
+            <div class="fld"><label class="flbl">Full Delivery Address</label><input class="finp" type="text" id="addrIn" placeholder="House, Street, City, State, PIN"></div>
+            <button class="btn btn-g" onclick="saveAddr()"><i class="fa-solid fa-floppy-disk"></i>Save</button>
+          </div>
+        </div>
+        <div class="addr-grid" id="addr-list"></div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="pane" id="pane-history">
+        <div class="ph"><div class="pt">Order <span>History</span></div><div class="ps">Complete record of all orders.</div><div class="pdiv"></div></div>
+        <div id="history-list"><div class="es"><div class="es-i"><i class="fa-solid fa-clock-rotate-left"></i></div><h3>No History Yet</h3><p>Completed orders appear here.</p></div></div>
+      </div>
+
+      <!-- TRACK -->
+      <div class="pane" id="pane-track">
+        <div class="ph"><div class="pt">Track <span>Shipment</span></div><div class="ps">Enter your order ID for live tracking.</div><div class="pdiv"></div></div>
+        <div class="gc"><div class="gc-b">
+          <div class="fld"><label class="flbl">Order ID</label><input class="finp" type="text" id="trackIn" placeholder="e.g. VPA-123456"></div>
+          <button class="btn btn-g" onclick="doTrack()"><i class="fa-solid fa-magnifying-glass"></i>Track</button>
+        </div></div>
+        <div class="tr-res" id="trRes"></div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="pane" id="pane-settings">
+        <div class="ph"><div class="pt">Profile <span>Settings</span></div><div class="ps">Manage your account details.</div><div class="pdiv"></div></div>
+        <div class="av-edit">
+          <img class="av-lg" id="setAv" src="https://ui-avatars.com/api/?name=Guest&background=1a1a1a&color=c9a84c&size=200" alt="Profile">
+          <div class="av-act">
+            <h3>Profile Photo</h3>
+            <p>Upload a photo to personalize your account.</p>
+            <input type="file" id="photoIn" accept="image/*" style="display:none" onchange="handlePhoto(this)">
+            <button class="btn btn-gh btn-sm" onclick="document.getElementById('photoIn').click()"><i class="fa-solid fa-camera"></i>Change Photo</button>
+          </div>
+        </div>
+        <div class="gc"><div class="gc-h"><div class="gc-t"><i class="fa-solid fa-user"></i>Personal Information</div></div>
+          <div class="gc-b">
+            <div class="frow">
+              <div class="fld"><label class="flbl">Display Name</label><input class="finp" type="text" id="fName" placeholder="Your Name"></div>
+              <div class="fld"><label class="flbl">Email</label><input class="finp" type="email" id="fEmail" disabled placeholder="email@example.com"></div>
+            </div>
+            <div class="fld"><label class="flbl">Phone</label><input class="finp" type="tel" id="fPhone" placeholder="+91 XXXXX XXXXX"></div>
+            <button class="btn btn-g" onclick="saveProfile()" style="margin-top:8px"><i class="fa-solid fa-check"></i>Update Profile</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <button class="mob-fab" id="fabBtn" onclick="toggleSidebar()"><i class="fa-solid fa-bars" id="fabIco"></i></button>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getDatabase, ref, get, set, update, push, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const cfg = {
+      apiKey:"AIzaSyDtwC9VQ1cT2-HgvdYjfgu573qUHxAPPQQ",
+      authDomain:"vpaurex-42eef.firebaseapp.com",
+      databaseURL:"https://vpaurex-42eef-default-rtdb.firebaseio.com",
+      projectId:"vpaurex-42eef",
+      storageBucket:"vpaurex-42eef.appspot.com",
+      messagingSenderId:"1058807224149",
+      appId:"1:1058807224149:web:8c3d5e5e5e5e5e5e5e5e5e"
+    };
+    const app=initializeApp(cfg), auth=getAuth(app), db=getDatabase(app);
+    let uid=null;
+
+    onAuthStateChanged(auth, u => {
+      if(u){
+        uid=u.uid;
+        document.getElementById('logoutBtn').style.display='flex';
+        document.getElementById('loginBtn').style.display='none';
+        document.getElementById('sideEmail').textContent=u.email||'';
+        loadUser(u.uid,u);
+      } else {
+        uid=null;
+        document.getElementById('logoutBtn').style.display='none';
+        document.getElementById('loginBtn').style.display='flex';
+        document.getElementById('statOrd').textContent='—';
+        document.getElementById('statWsh').textContent='—';
+      }
+    });
+
+    async function loadUser(id,u) {
+      const snap=await get(ref(db,'users/'+id)), d=snap.val()||{};
+      const name=d.username||u.displayName||'VP Member';
+      document.getElementById('sideName').textContent=name;
+      document.getElementById('fName').value=name;
+      document.getElementById('fEmail').value=u.email||'';
+      document.getElementById('fPhone').value=d.phone||'';
+      const pic=d.profilePic||avUrl(name);
+      ['sideAv','setAv'].forEach(x=>document.getElementById(x).src=pic);
+      const ords=d.orders||{}, oKeys=Object.keys(ords);
+      document.getElementById('statOrd').textContent=oKeys.length||'0';
+      document.getElementById('statWsh').textContent='0';
+      if(oKeys.length){const b=document.getElementById('oBadge');b.style.display='inline';b.textContent=oKeys.length;}
+      renderOrds('orders-list',ords,true);
+      renderOrds('history-list',ords,false);
+      renderAddrs(d.addresses||{});
+    }
+
+    function avUrl(n){return`https://ui-avatars.com/api/?name=${encodeURIComponent(n)}&background=1a1a1a&color=c9a84c&size=200`;}
+
+    function renderOrds(elId,ords,canCancel){
+      const box=document.getElementById(elId), keys=Object.keys(ords);
+      if(!keys.length){box.innerHTML='<div class="es"><div class="es-i"><i class="fa-solid fa-bag-shopping"></i></div><h3>No Orders</h3><p>Your orders will appear here.</p></div>';return;}
+      const sc={'Pending':'os-p','Shipped':'os-s','Delivered':'os-d','Cancelled':'os-c'};
+      box.innerHTML=keys.map(id=>{
+        const o=ords[id], cls=sc[o.orderStatus]||'os-p';
+        const prods=Array.isArray(o.products)?o.products:[];
+        const ph=prods.slice(0,3).map(p=>`<div class="oc-chip">${p.image?`<img class="oc-img" src="${p.image}" alt="${p.name}" onerror="this.style.display='none'">`:''}<div><div class="oc-pname">${p.name||'—'}</div><div class="oc-pp">₹${Number(p.price||0).toLocaleString('en-IN')}</div></div></div>`).join('');
+        const dt=o.timestamp?new Date(o.timestamp).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
+        return`<div class="oc" id="oc-${id}"><div class="oc-top"><div><div class="oc-id">${o.orderId||id.slice(-8).toUpperCase()}</div><div class="oc-date">${dt}</div></div><span class="os ${cls}">${o.orderStatus||'Pending'}</span></div><div class="oc-b"><div class="oc-prods">${ph||'<span style="font-style:italic;color:var(--grey-l);font-family:Cormorant Garamond,serif;">No details.</span>'}</div><div class="oc-foot"><div class="oc-total"><small>Total</small>₹${Number(o.totalAmount||0).toLocaleString('en-IN')}</div><div class="oc-acts">${canCancel&&o.orderStatus!=='Delivered'&&o.orderStatus!=='Cancelled'?`<button class="btn btn-d btn-sm" onclick="cancelOrd('${id}')"><i class="fa-solid fa-xmark"></i>Cancel</button>`:''}<button class="btn btn-gh btn-sm" onclick="trackFromOrd('${o.orderId||id}')"><i class="fa-solid fa-truck"></i>Track</button></div></div></div></div>`;
+      }).join('');
+    }
+
+    function renderAddrs(addrs){
+      const g=document.getElementById('addr-list'), keys=Object.keys(addrs);
+      if(!keys.length){g.innerHTML='<div style="grid-column:1/-1"><div class="es" style="padding:30px 0"><div class="es-i"><i class="fa-solid fa-location-dot"></i></div><h3>No Addresses</h3><p>Add one above.</p></div></div>';return;}
+      g.innerHTML=keys.map(k=>`<div class="addr-card" id="ad-${k}"><div class="addr-ic"><i class="fa-solid fa-location-dot"></i></div><div class="addr-txt">${addrs[k].address}</div><button class="addr-del" onclick="delAddr('${k}')"><i class="fa-solid fa-trash"></i></button></div>`).join('');
+    }
+
+    window.saveAddr=async()=>{
+      if(!uid)return openGate();
+      const v=document.getElementById('addrIn').value.trim();
+      if(!v)return toast('Missing','Enter an address.',true);
+      const r=push(ref(db,`users/${uid}/addresses`));
+      await set(r,{address:v});
+      document.getElementById('addrIn').value='';
+      toast('Saved','Address added.');
+      const s=await get(ref(db,`users/${uid}/addresses`));
+      renderAddrs(s.val()||{});
+    };
+
+    window.delAddr=async(k)=>{
+      if(!uid)return;
+      await remove(ref(db,`users/${uid}/addresses/${k}`));
+      document.getElementById('ad-'+k)?.remove();
+      toast('Removed','Address deleted.');
+    };
+
+    window.cancelOrd=async(oid)=>{
+      if(!uid)return openGate();
+      if(!confirm('Cancel this order?'))return;
+      await update(ref(db,`users/${uid}/orders/${oid}`),{orderStatus:'Cancelled'});
+      await update(ref(db,`orders/${oid}`),{orderStatus:'Cancelled'});
+      toast('Cancelled','Order cancelled.');
+      const s=await get(ref(db,`users/${uid}/orders`));
+      renderOrds('orders-list',s.val()||{},true);
+      renderOrds('history-list',s.val()||{},false);
+    };
+
+    window.saveProfile=async()=>{
+      if(!uid)return openGate();
+      const n=document.getElementById('fName').value.trim(), ph=document.getElementById('fPhone').value.trim();
+      if(!n)return toast('Missing','Name cannot be empty.',true);
+      await update(ref(db,`users/${uid}`),{username:n,phone:ph});
+      document.getElementById('sideName').textContent=n;
+      ['sideAv','setAv'].forEach(x=>{const el=document.getElementById(x);if(el.src.includes('ui-avatars'))el.src=avUrl(n);});
+      toast('Saved','Profile updated.');
+    };
+
+    window.handlePhoto=(inp)=>{
+      const f=inp.files[0];if(!f)return;
+      if(f.size>500000)return toast('Too Large','Max 500KB.',true);
+      const r=new FileReader();
+      r.onload=async e=>{
+        const b=e.target.result;
+        ['sideAv','setAv'].forEach(x=>document.getElementById(x).src=b);
+        if(uid){await update(ref(db,`users/${uid}`),{profilePic:b});toast('Updated','Photo changed.');}
+      };r.readAsDataURL(f);
+    };
+
+    window.doTrack=async()=>{
+      const id=document.getElementById('trackIn').value.trim(), res=document.getElementById('trRes');
+      if(!id)return toast('Missing','Enter an Order ID.',true);
+      res.classList.remove('show');
+      setTimeout(async()=>{
+        try{
+          const sn=await get(ref(db,`orders/${id}`)), o=sn.val();
+          if(!o){res.innerHTML='<div class="es"><div class="es-i"><i class="fa-solid fa-magnifying-glass"></i></div><h3>Not Found</h3><p>No order with that ID.</p></div>';}
+          else{
+            const steps=[
+              {l:'Order Placed',i:'fa-check',s:['Pending','Shipped','Delivered']},
+              {l:'Processing', i:'fa-gear',  s:['Shipped','Delivered']},
+              {l:'Dispatched', i:'fa-truck', s:['Shipped','Delivered']},
+              {l:'Out for Delivery',i:'fa-location-dot',s:['Delivered']},
+              {l:'Delivered',  i:'fa-house', s:['Delivered']},
+            ];
+            const sh=steps.map(s=>`<div class="tr-step ${s.s.includes(o.orderStatus)?'done':''}"><div class="tr-dot"><i class="fa-solid ${s.i}"></i></div><div><div class="tr-lbl">${s.l}</div><div class="tr-time">${s.s.includes(o.orderStatus)?'Completed':'Pending'}</div></div></div>`).join('');
+            const sc={'Pending':'os-p','Shipped':'os-s','Delivered':'os-d','Cancelled':'os-c'};
+            res.innerHTML=`<div class="gc"><div class="gc-h"><div class="gc-t"><i class="fa-solid fa-truck"></i>${o.orderId||id}</div><span class="os ${sc[o.orderStatus]||'os-p'}">${o.orderStatus||'—'}</span></div><div class="gc-b"><div class="tr-steps">${sh}</div></div></div>`;
+          }
+          res.classList.add('show');
+        }catch(e){res.innerHTML='<p style="color:rgba(255,80,80,.85);font-style:italic;">Error fetching order.</p>';res.classList.add('show');}
+      },200);
+    };
+
+    window.trackFromOrd=(id)=>{document.getElementById('trackIn').value=id;goTo('track',document.getElementById('n-track'),false);doTrack();};
+
+    window.doLogout=async()=>{await signOut(auth);toast('Signed Out','You have been signed out.');setTimeout(()=>window.location.href='index.html',1400);};
+
+    let toastT;
+    window.toast=(title,msg,err=false)=>{
+      const t=document.getElementById('toast'), ic=document.getElementById('tIcon');
+      document.getElementById('tTitle').textContent=title;
+      document.getElementById('tMsg').textContent=msg;
+      ic.className='t-icon'+(err?' e':'');
+      ic.innerHTML=`<i class="fa-solid ${err?'fa-xmark':'fa-check'}"></i>`;
+      t.className='show'+(err?' err':'');
+      clearTimeout(toastT);toastT=setTimeout(()=>{t.className='';},3200);
+    };
+  </script>
+
+  <script>
+    window.addEventListener('load',()=>setTimeout(()=>document.getElementById('loader').classList.add('gone'),1800));
+
+    const dot=document.getElementById('curDot'), ring=document.getElementById('curRing');
+    let mx=0,my=0,rx=0,ry=0;
+    document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+    (function loop(){rx+=(mx-rx)*.12;ry+=(my-ry)*.12;dot.style.cssText=`left:${mx}px;top:${my}px`;ring.style.cssText=`left:${rx}px;top:${ry}px`;requestAnimationFrame(loop);})();
+    document.querySelectorAll('a,button,.nav-item,.stat-box,.addr-del').forEach(el=>{el.addEventListener('mouseenter',()=>ring.classList.add('hov'));el.addEventListener('mouseleave',()=>ring.classList.remove('hov'));});
+
+    function openGate(){document.getElementById('gate').classList.add('open');}
+    function closeGate(){document.getElementById('gate').classList.remove('open');}
+    window.openGate=openGate; window.closeGate=closeGate;
+
+    function goTo(id,btn,auth){
+      const isGuest=document.getElementById('sideName').textContent==='Guest User';
+      if(auth&&isGuest){openGate();return;}
+      document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'));
+      const pane=document.getElementById('pane-'+id);
+      if(pane){pane.classList.add('active');const d=pane.querySelector('.pdiv');if(d){d.style.animation='none';void d.offsetWidth;d.style.animation='';}}
+      if(window.innerWidth<900)closeSb();
+    }
+    window.goTo=goTo;
+
+    function toggleSidebar(){const sb=document.getElementById('sidebar');const o=sb.classList.toggle('open');document.getElementById('fabIco').className=o?'fa-solid fa-xmark':'fa-solid fa-bars';}
+    function closeSb(){document.getElementById('sidebar').classList.remove('open');document.getElementById('fabIco').className='fa-solid fa-bars';}
+    document.getElementById('contentArea').addEventListener('click',()=>{if(window.innerWidth<900)closeSb();});
+  </script>
+</body>
+</html>
